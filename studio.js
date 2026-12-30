@@ -51,6 +51,8 @@ const TYPES = {
     wpm:{category:"interaction", name:"WPM", height:24, min:16},
     wave:{category:"interaction", name:"WPM 波形", height:32, min:20},
     mods:{category:"interaction", name:"修饰键与锁定", height:16, min:12},
+    scene:{category:"animation", name:"联动图案", height:96, min:96, max:96},
+    readout:{category:"interaction", name:"主题数据栏", height:16, min:14},
     spacer:{name:"空行", height:4, min:1},
 };
 const keyOptions = {keys:["键位范围",{local:"本侧",all:"两半键盘"}],keyLayer:["键位层",{active:"跟随当前层",base:"固定基础层"}]};
@@ -63,6 +65,11 @@ const OPTIONS = {
         battery:["电量图标",{both:"电池格＋百分比",gauge:"电池格",percent:"百分比",none:"隐藏"}],
         batteryColor:["电量颜色",{level:"按电量配色",auto:"跟随模块文字",...COLOR_LABELS}],
         power:["供电与充电",{icons:"插头 / 闪电",text:"PWR / CHG",none:"隐藏"}]},
+    scene:{art:["图案主题",PairedThemes.names],
+        metric:["主数据",PairedThemes.metrics],
+        animation:["播放方式",{loop:"循环",key:"按键触发",still:"静态"}],
+        speed:["播放速度",{"1":"1×","2":"2×","0.5":"0.5×","1.5":"1.5×"}]},
+    readout:{style:["主题样式",PairedThemes.names],content:["数据内容",PairedThemes.content]},
     keys:keyOptions,
     sofleModKeys:{...keyOptions,keys:["键位范围",{all:"两半键盘",local:"本侧"}]},
     silakkaKeys:{...keyOptions,keys:["键位范围",{all:"两半键盘",local:"本侧"}]},
@@ -79,8 +86,8 @@ function createModule(type, values = {}) {
     if (!Object.hasOwn(TYPES,type)) throw Error("模块类型无效");
     const template = TYPES[type];
     const height = values.height ?? template.height;
-    if (!Number.isInteger(height) || height < template.min || height > SIZE) {
-        throw Error(t("可设高度为 {min}–{max} px",{min:template.min,max:SIZE}));
+    if (!Number.isInteger(height) || height < template.min || height > (template.max ?? SIZE)) {
+        throw Error(t("可设高度为 {min}–{max} px",{min:template.min,max:template.max ?? SIZE}));
     }
     let name = type === "spacer" ? template.name : String(values.name ?? template.name).trim().slice(0,24);
     if (type === "silakkaKeys" && name === "Silakka 按键") name = template.name;
@@ -90,7 +97,7 @@ function createModule(type, values = {}) {
         module.background = COLORS.includes(values.background) ? values.background : "auto";
     }
     for (const [field,[, choices]] of Object.entries(OPTIONS[type] || {})) {
-        module[field] = Object.hasOwn(choices, values[field]) ? values[field] : Object.keys(choices)[0];
+        module[field] = Object.hasOwn(choices, values[field]) ? String(values[field]) : Object.keys(choices)[0];
     }
     return module;
 }
@@ -142,12 +149,22 @@ function validate(raw) {
         const modules = raw.version === 1 ? migrateModules(value) : value.modules.map(readModule);
         if (totalHeight(modules) > SIZE) throw Error("模块总高度超过 128 px");
         result.screens[side] = {
-            preset:["status","pixel","keys"].includes(value.preset) ? value.preset : "custom",
+            preset:["status","pixel","keys",...Object.keys(PairedThemes.names)].includes(value.preset) ? value.preset : "custom",
             theme:value.theme === "light" ? "light" : "dark", rotation:value.rotation === 180 ? 180 : 0,
             enabled:raw.version === 3 ? value.enabled !== false : !(raw.hardware === "DB" && side === "right"), modules,
         };
     }
+    syncPlayback(result);
     return result;
+}
+
+function syncPlayback(project,source) {
+    const scenes = SIDES.flatMap(hand=>project.screens[hand].modules).filter(m=>m.type==="scene");
+    const timing = source || scenes[0];
+    for (const m of scenes) {
+        m.animation = timing.animation;
+        m.speed = timing.speed;
+    }
 }
 
 let config;
@@ -666,7 +683,9 @@ function drawModule(module,y,screenColor,now,screen,statusBySide=state.statusByS
     if (type === "status") drawStatus(module,y,h,fg,screen,statusBySide);
     if (type === "mods") drawMods(y,h,fg);
     if (isKeyModule(module)) drawKeys(module,y,h,fg,now,screen);
-    if (TYPES[type].category === "animation") drawAnimation(module,y,h,fg,now);
+    if (type === "sprite" || type === "asset") drawAnimation(module,y,h,fg,now);
+    if (type === "scene") PairedThemes.scene(module,y,fg,now,screen);
+    if (type === "readout") PairedThemes.readout(module,y,fg,now,screen);
     if (type === "layer") drawValue(y,h,fg,"LAYER "+state.layer,pixelText(geometry.layerNames[state.layer] || "","LAYER "+state.layer));
     if (type === "last") drawValue(y,h,fg,"LAST KEY",pixelText(state.last || "-","-"));
     if (type === "wpm") drawValue(y,h,fg,"WPM",String(wpm()));
@@ -734,6 +753,7 @@ function insertModule(template) {
     const module = createModule(template.type,template);
     if (assets.has(template)) assets.set(module,assets.get(template));
     modules.splice(insertAt,0,module);
+    if (module.type==="scene") syncPlayback(config,module);
     selectedIndex = insertAt;
     layoutChanged();
     return true;
@@ -811,6 +831,7 @@ function screenHotspots(hand) {
 
 function moduleOptionEntries(module) {
     const entries = Object.entries(OPTIONS[module.type] || {});
+    if (module.type==="scene" && !["eyes","meter"].includes(module.art)) return entries.filter(([key])=>key!=="metric");
     if (module.type === "status" && (module.icon === "icons" || module.icon === "none")) {
         return entries.filter(([key]) => key !== "linkColor");
     }
@@ -837,15 +858,19 @@ function moduleOptions(module,maxHeight,onChange,scope="") {
         onChange(height.id);
     };
     heightRow.append(height);
-    const options = [heightRow];
+    const options = module.type==="scene" ? [] : [heightRow];
     const fields = Object.fromEntries(moduleOptionEntries(module));
     if (module.type !== "spacer") {
-        fields.foreground = ["文字颜色",THEME_COLORS];
-        fields.background = ["背景颜色",THEME_COLORS];
+        if (module.type!=="scene" || fields.metric) fields.foreground = ["文字颜色",THEME_COLORS];
+        if (module.type!=="scene") fields.background = ["背景颜色",THEME_COLORS];
     }
     for (const [key,[label,choices]] of Object.entries(fields)) {
         options.push(optionSelect(label,scope+key,choices,module[key],(value,id) => {
             module[key] = value;
+            if (!scope && module.type==="scene" && ["speed","animation"].includes(key)) {
+                syncPlayback(config,module);
+                PairedThemes.reset(performance.now());
+            }
             onChange(id);
         }));
     }
@@ -860,6 +885,12 @@ function moduleOptions(module,maxHeight,onChange,scope="") {
         button.className = "button";
         row.append(button);
         options.push(row);
+    }
+    if (module.type==="scene") {
+        const hint=document.createElement("p");
+        hint.className="module-hint";
+        hint.textContent=t("左右屏共用播放方式和速度。");
+        options.push(hint);
     }
     if (TYPES[module.type].category === "animation" && module.animation === "key") {
         const play = toolButton("预览播放",() => { state.kicked = performance.now(); });
@@ -880,6 +911,7 @@ function refreshControls(focus) {
     const s = settings();
     by("track-toggle").checked = config.trackball;
     by("trackball").hidden = !config.trackball;
+    refreshPairs();
     const enabledCount = SIDES.filter(hand => config.screens[hand].enabled).length;
     by("preview-title").textContent = t(["屏幕预览","单屏预览","双屏预览"][enabledCount]);
     each("[data-side]").forEach(b => {
@@ -1087,6 +1119,7 @@ function initBuilder() {
     builderDraft = createModule(builderType.value);
     const height = by("builder-height");
     height.min = TYPES[builderDraft.type].min;
+    height.max = TYPES[builderDraft.type].max ?? SIZE;
     height.value = builderDraft.height;
     by("builder-error").textContent = "";
     renderBuilderOptions();
@@ -1096,7 +1129,7 @@ function renderBuilderOptions(focus) {
     const options = moduleOptionEntries(builderDraft).map(([key,[label,choices]]) =>
         optionSelect(label,"builder-"+key,choices,builderDraft[key],(value,id) => {
             builderDraft[key] = value;
-            if (key === "icon") renderBuilderOptions(id);
+            if (key === "icon" || key==="art") renderBuilderOptions(id);
         }));
     by("builder-options").replaceChildren(...options);
     if (focus) by(focus)?.focus();
@@ -1294,7 +1327,7 @@ function download(blob,name) {
 }
 
 function moduleColors(module,screenBackground) {
-    const background = module.background === "auto" ? screenBackground : module.background;
+    const background = module.type==="scene" ? BLACK : module.background === "auto" ? screenBackground : module.background;
     const foreground = module.foreground === "auto" ? (background === BLACK || background === "#0000ff" ? WHITE : BLACK) : module.foreground;
     return {background,foreground};
 }
@@ -1321,6 +1354,17 @@ function exportProject() {
             }
             const colors = module.type === "spacer" ? undefined : moduleColors(module,background);
             const entry = {...module,x:0,y,width:SIZE,colors,inputs:ZmkProject.events[isKeyModule(module) ? "keys" : module.type]};
+            if (module.type==="scene" || module.type==="readout") {
+                entry.inputs = ZmkProject.pairedInputs(module);
+                if (module.type==="scene") {
+                    entry.timeline = {group:"pair",frameCount:60,frameMs:100};
+                    if (module.art!=="meter") {
+                        entry.assetId = "scene-"+module.art+"-"+hand;
+                        entry.sourceRect = {x:0,y:16,width:128,height:96};
+                        exportedAssets[entry.assetId] ??= PairedThemes.encode(module,hand);
+                    }
+                }
+            }
             if (module.type === "sofleModKeys") {
                 entry.keyboardLayout = "sofle-mod";
                 entry.keymapSource = config.keymap && matchesSofleMod() ? "imported" : "sofle-mod-example";
@@ -1356,7 +1400,8 @@ function exportProject() {
                 bindings:geometry.keys.map(([id]) => ({label:binding(id,layer)}))})),
         },
         keymap:config.keymap ? {file:config.keymap.file,layout:config.keymap.layout,physical:config.keymap.physical} : null,
-        trackball:config.trackball,library:config.library,integration:ZmkProject.integration,
+        trackball:config.trackball,library:config.library,
+        integration:types.has("scene") || types.has("readout") ? ZmkProject.pairedIntegration : ZmkProject.integration,
     };
 }
 
@@ -1432,7 +1477,87 @@ each("[data-screen-power]").forEach(input => input.onchange = () => {
     }
     save(); refreshControls();
 });
+// A theme is a starting layout. Its three modules stay editable separately.
+let previousPair;
+function pairedScreen(hand,art) {
+    const screen = config.screens[hand];
+    const status = screen.modules.find(m=>m.type==="status");
+    const metric = hand==="left" ? "layer" : "wpm";
+    const content = art==="eyes" ? "mods" : art==="meter" ? (hand==="left" ? "layers" : "wave") : metric;
+    return {preset:art,theme:"dark",rotation:screen.rotation,enabled:true,modules:[
+        createModule("status",{...status,height:16}),
+        createModule("scene",{art,metric}),
+        createModule("readout",{style:art,content})
+    ]};
+}
+
+function applyPair(art) {
+    previousPair = {screens:config.screens,side,selectedIndex};
+    config.screens = Object.fromEntries(SIDES.map(hand=>[hand,pairedScreen(hand,art)]));
+    PairedThemes.reset(performance.now());
+    save();
+    selectModule("left",1);
+    note(PairedThemes.ready(art) ? "双屏主题已应用" : "主题图案加载中，请稍后再试。");
+}
+
+by("restore-pair").onclick = () => {
+    if (!previousPair) return;
+    config.screens = previousPair.screens;
+    side = previousPair.side;
+    selectedIndex = previousPair.selectedIndex;
+    previousPair = null;
+    PairedThemes.reset(performance.now());
+    save(); refreshControls();
+};
+
+function refreshPairs() {
+    by("restore-pair").hidden = !previousPair;
+    const active=SIDES.map(hand=>config.screens[hand].enabled &&
+        config.screens[hand].modules.find(m=>m.type==="scene")?.art);
+    document.querySelector(".preview-stage").dataset.linked=String(active.every(Boolean));
+    for (const button of each("[data-pair]")) {
+        button.setAttribute("aria-pressed",String(active.every(art=>art===button.dataset.pair)));
+    }
+}
+
+function mountPairs() {
+    const list=by("pair-list");
+    for (const [art,label] of Object.entries(PairedThemes.names)) {
+        let button = list.querySelector('[data-pair="'+art+'"]');
+        if (!button) {
+            button=document.createElement("button");
+            button.type="button";
+            button.dataset.pair=art;
+            const canvas=Object.assign(document.createElement("canvas"),{width:260,height:96});
+            canvas.setAttribute("aria-hidden","true");
+            button.append(canvas,document.createElement("span"));
+            button.onclick=event=>{
+                applyPair(art);
+                // Let the keyboard preview receive typing immediately after a pointer click.
+                if (event.detail && button===document.activeElement) button.blur();
+            };
+            list.append(button);
+        }
+        button.title=t("应用到双屏")+" · "+t(label);
+        button.querySelector("span").textContent=t(label);
+    }
+    for (const hand of SIDES) {
+        const field=by("preset-"+hand);
+        field.querySelector("optgroup")?.remove();
+        const group=document.createElement("optgroup");
+        group.label=t("主题布局");
+        for (const [art,label] of Object.entries(PairedThemes.names)) group.append(new Option(t(label),art));
+        field.append(group);
+    }
+}
+
 function applyPreset(hand,name,scope,enable) {
+    if (Object.hasOwn(PairedThemes.names,name)) {
+        const timing=config.screens[hand==="left"?"right":"left"].modules.find(m=>m.type==="scene");
+        config.screens[hand]=pairedScreen(hand,name);
+        syncPlayback(config,timing);
+        return;
+    }
     const {rotation,enabled} = config.screens[hand];
     const next = {...preset(name),rotation,enabled:enable ?? enabled};
     if (scope) next.modules.find(isKeyModule).keys = scope;
@@ -1617,6 +1742,8 @@ by("config-file").onchange = async e => {
     try {
         if (file.size > 12_000_000) throw Error("配置文件过大");
         config = importProject(JSON.parse(await file.text()));
+        previousPair = null;
+        PairedThemes.reset(performance.now());
         side = SIDES.find(hand => config.screens[hand].enabled) ?? "left";
         selectedIndex = -1;
         setKeymap(config.keymap); note("已导入布局");
@@ -1662,6 +1789,7 @@ function applyLanguage() {
     pageLanguage.value = ColorViewLanguage.preference();
     for (const option of by("profile").options) option.textContent = t("档位 {count}",{count:option.value});
     populateLibraryMenus();
+    mountPairs();
     by("palette").replaceChildren();
     paletteOptions();
     if (state.input) showInput(state.input.key,state.input.label);
@@ -1671,5 +1799,6 @@ function applyLanguage() {
 pageLanguage.onchange = () => { ColorViewLanguage.select(pageLanguage.value); applyLanguage(); };
 createKeyboard();
 applyLanguage();
+PairedThemes.load();
 syncStatusSimulator();
 requestAnimationFrame(tick);

@@ -27,6 +27,22 @@ const ZmkProject = (() => {
         ],
     };
 
+    // Keep existing layouts unchanged. Themes add runtime bindings, never simulated values.
+    function pairedInputs(module) {
+        const main = module.type==="scene";
+        const metric = main ? (["eyes","meter"].includes(module.art) ? module.metric : "none") : module.content;
+        const inputs = [...(metric==="layers" ? events.layer : events[metric] || [])];
+        if (main || module.style==="quest") inputs.push("animation_timer");
+        if (main && module.animation==="key") inputs.push("key_position","encoder","pointing_device");
+        return [...new Set(inputs)];
+    }
+
+    const pairedIntegration = {...integration,steps:[...integration.steps,
+        "For scene modules use one shared epoch and timeline across the paired screens. Use the supplied durationMs divided by speed. Loop continuously, play on input (key), or hold frame 0 (still). Do not restart on each key while a sequence is playing.",
+        "The 128x128 asset contains only artwork. Blit its sourceRect into the module, then draw the selected live metric. The meter style is procedural and has no frame asset. Layer numbers are zero-based. Use the actual active layer name, runtime modifiers, last key and measured WPM. Never persist preview input as keyboard state.",
+        "Render readout modules from their content and style bindings independently of artwork. For wave use a rolling 60-second input history. Sync animation phase and runtime inputs over the keyboard's existing split transport, not entire video frames."
+    ]};
+
     function rgbValue(color) { return [1,3,5].map(offset => parseInt(color.slice(offset,offset+2),16)); }
 
     function encode(frames,palette) {
@@ -63,5 +79,5 @@ const ZmkProject = (() => {
             return {canvas,ms:frame.durationMs};
         });
     }
-    return {format,events,integration,encode,decode};
+    return {format,events,integration,pairedInputs,pairedIntegration,encode,decode};
 })();

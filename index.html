@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Color View Studio · 显示配置</title>
   <meta name="description" content="组合显示模块并实时预览 Color View 的 128 × 128 八色画面。">
-  <link rel="stylesheet" href="style.css?v=7">
-  <script defer src="translations.js?v=12"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script defer src="translations.js?v=13"></script>
   <script defer src="demo-data.js?v=9"></script>
   <script defer src="zmk-layout.js?v=8"></script>
-  <script defer src="zmk-project.js?v=3"></script>
-  <script defer src="studio.js?v=15"></script>
+  <script defer src="zmk-project.js?v=4"></script>
+  <script defer src="paired-themes.js?v=1"></script>
+  <script defer src="studio.js?v=16"></script>
 </head>
 <body>
   <header class="top">
@@ -26,6 +27,14 @@
     <div class="workspace">
       <section class="panel preview" aria-labelledby="preview-title">
         <div class="section-title"><h2 id="preview-title">双屏预览</h2><span class="panel-meta">128 × 128 px / 屏</span></div>
+        <section class="paired-picker" aria-labelledby="paired-heading">
+          <div class="paired-heading">
+            <h3 id="paired-heading">双屏联动主题</h3>
+            <span>点击主题同时设置左右屏。图案与数据可分别调整。</span>
+            <button type="button" id="restore-pair" class="button" hidden>恢复之前的布局</button>
+          </div>
+          <div id="pair-list"></div>
+        </section>
         <div class="preview-stage">
           <article id="preview-left" class="preview-side">
             <div class="screen-viewport">
