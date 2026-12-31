@@ -167,12 +167,31 @@ function syncPlayback(project,source) {
     }
 }
 
-let config;
-try { config = validate(JSON.parse(localStorage.getItem(STORAGE))); }
-catch { config = defaultConfig(); }
+// Updating speed must not turn a waiting key trigger into a paused frame.
+// Both the inspector and the transport use this same clock transition.
+function setSceneSpeed(module,speed) {
+    const now=performance.now();
+    const index=PairedThemes.frame(module,now);
+    const playing=PairedThemes.playing(module,now);
+    module.speed=speed;
+    syncPlayback(config,module);
+    if (playing) {
+        PairedThemes.seek(index);
+        PairedThemes.play(module,now);
+    }
+}
+
+// Only a first visit starts with Block Isles. Existing and imported screens
+// retain their modules, colours, names, rotation and power settings.
+const assets = new WeakMap();
+let config = StudioDraft.read();
+if (!config) {
+    config = defaultConfig();
+    config.screens = Object.fromEntries(SIDES.map(hand=>[hand,pairedScreen(hand,"isles")]));
+}
 let side = SIDES.find(hand => config.screens[hand].enabled) ?? "left";
 const settings = () => config.screens[side];
-let selectedIndex = -1;
+let selectedIndex = settings().modules.findIndex(m=>m.type==="scene");
 let geometry;
 const DEFAULT_STATUS = {endpoint:"BLE",profile:1,battery:78,usb:false,charge:false};
 const STATUS_SCENES = {
@@ -189,7 +208,6 @@ const state = {
     manual:new Set(), caps:false, num:false, last:"", device:"", deviceUntil:0, kicked:0,
     scroll:false, recent:[], flashed:new Map(), simulated:0,
 };
-const assets = new WeakMap();
 let toastTimeout;
 const canvases = Object.fromEntries(SIDES.map(hand => [hand,by("lcd-"+hand)]));
 const displays = Object.fromEntries(SIDES.map(hand => [hand,canvases[hand].getContext("2d")]));
@@ -207,7 +225,8 @@ function note(text) {
 }
 
 function save() {
-    try { localStorage.setItem(STORAGE, JSON.stringify(config)); } catch {}
+    StudioWorkspace.record();
+    StudioDraft.write();
 }
 
 function update(hand,key,value) {
@@ -740,22 +759,31 @@ function toolButton(label, action, title = label) {
     return button;
 }
 
-function insertModule(template) {
+function moduleName(module) {
+    return module.name===TYPES[module.type].name ? t(module.name) : module.name;
+}
+
+function insertModule(template,target=null) {
     const modules = settings().modules;
-    const available = SIZE - totalHeight(modules);
+    const replacing = target && modules.includes(target);
+    const available = SIZE - totalHeight(modules) + (replacing ? target.height : 0);
     if (template.height > available) {
-        const message = t("剩余 {available} px，{module} 需要 {height} px。",{available,module:t(template.name),height:template.height});
+        const message = t("剩余 {available} px，{module} 需要 {height} px。",{available,module:moduleName(template),height:template.height});
         note(message);
         by("library-message").textContent = message;
         return false;
     }
-    const insertAt = selectedIndex < 0 ? modules.length : selectedIndex + 1;
+    const insertAt = replacing ? modules.indexOf(target) : selectedIndex < 0 ? modules.length : selectedIndex + 1;
     const module = createModule(template.type,template);
     if (assets.has(template)) assets.set(module,assets.get(template));
-    modules.splice(insertAt,0,module);
-    if (module.type==="scene") syncPlayback(config,module);
+    modules.splice(insertAt,replacing ? 1 : 0,module);
+    if (module.type==="scene") {
+        syncPlayback(config,module);
+        PairedThemes.reset(performance.now());
+    }
     selectedIndex = insertAt;
     layoutChanged();
+    StudioWorkspace.reveal();
     return true;
 }
 
@@ -766,8 +794,9 @@ function sectionRows(modules,hand) {
         const selected = hand === side && index === selectedIndex;
         row.dataset.selected = String(selected);
         const id = "module-"+hand+"-"+index;
-        const field = toolButton(module.name,() => selectModule(hand,index,id),t("编辑 {module}",{module:t(module.name)}));
+        const field = toolButton(module.name,() => selectModule(hand,index,id),t("编辑 {module}",{module:moduleName(module)}));
         field.id = id;
+        field.textContent = moduleName(module);
         field.className = "module-select";
         field.setAttribute("aria-pressed",String(selected));
         const meta = document.createElement("small");
@@ -778,11 +807,11 @@ function sectionRows(modules,hand) {
         actions.className = "move";
         for (const [delta,symbol] of [[-1,"↑"],[1,"↓"]]) {
             const next = index + delta;
-            const move = toolButton(symbol,() => moveModule(hand,index,delta),t(delta < 0 ? "上移 {module}" : "下移 {module}",{module:t(module.name)}));
+            const move = toolButton(symbol,() => moveModule(hand,index,delta),t(delta < 0 ? "上移 {module}" : "下移 {module}",{module:moduleName(module)}));
             move.disabled = next < 0 || next >= modules.length;
             actions.append(move);
         }
-        actions.append(toolButton("×",() => removeModule(hand,index),t("删除 {module}",{module:t(module.name)})));
+        actions.append(toolButton("×",() => removeModule(hand,index),t("删除 {module}",{module:moduleName(module)})));
         row.append(field,actions);
         return row;
     });
@@ -791,6 +820,7 @@ function sectionRows(modules,hand) {
 function selectModule(hand,index,focus) {
     side = hand;
     selectedIndex = index;
+    if (index>=0 && focus) StudioWorkspace.reveal();
     refreshControls(focus);
 }
 
@@ -817,7 +847,7 @@ function screenHotspots(hand) {
     const screen = config.screens[hand];
     let y = 0;
     return screen.enabled ? screen.modules.map((module,index) => {
-        const name = t(SIDE_LABEL[hand])+" · "+t(module.name);
+        const name = t(SIDE_LABEL[hand])+" · "+moduleName(module);
         const button = toolButton("",() => selectModule(hand,index,button.id),t("编辑 {module}",{module:name}));
         button.id = "hit-"+hand+"-"+index;
         button.title = name + " · " + module.height + " px";
@@ -866,8 +896,10 @@ function moduleOptions(module,maxHeight,onChange,scope="") {
     }
     for (const [key,[label,choices]] of Object.entries(fields)) {
         options.push(optionSelect(label,scope+key,choices,module[key],(value,id) => {
-            module[key] = value;
-            if (!scope && module.type==="scene" && ["speed","animation"].includes(key)) {
+            const scene = !scope && module.type==="scene";
+            if (scene && key==="speed") setSceneSpeed(module,value);
+            else module[key] = value;
+            if (scene && key==="animation") {
                 syncPlayback(config,module);
                 PairedThemes.reset(performance.now());
             }
@@ -893,11 +925,27 @@ function moduleOptions(module,maxHeight,onChange,scope="") {
         options.push(hint);
     }
     if (TYPES[module.type].category === "animation" && module.animation === "key") {
-        const play = toolButton("预览播放",() => { state.kicked = performance.now(); });
+        const play = toolButton("预览播放",() => {
+            const now = performance.now();
+            state.kicked = now;
+            if (!scope && module.type==="scene") PairedThemes.play(module,now);
+        });
         play.className = "button";
         options.push(play);
     }
     return options;
+}
+
+// Never save a loading placeholder as the user's LCD image.
+function updateDownloads() {
+    let available = true;
+    for (const hand of SIDES) {
+        const screen = config.screens[hand];
+        const loaded = screen.modules.every(m=>m.type!=="scene" || PairedThemes.ready(m.art));
+        by("png-"+hand).disabled = !screen.enabled || !loaded;
+        if (!loaded) available = false;
+    }
+    by("export-config").disabled = !available;
 }
 
 function refreshControls(focus) {
@@ -911,7 +959,7 @@ function refreshControls(focus) {
     const s = settings();
     by("track-toggle").checked = config.trackball;
     by("trackball").hidden = !config.trackball;
-    refreshPairs();
+    StudioWorkspace.sync();
     const enabledCount = SIDES.filter(hand => config.screens[hand].enabled).length;
     by("preview-title").textContent = t(["屏幕预览","单屏预览","双屏预览"][enabledCount]);
     each("[data-side]").forEach(b => {
@@ -926,7 +974,6 @@ function refreshControls(focus) {
         document.querySelector('[data-screen-power="'+hand+'"]').checked = enabled;
         by("hotspots-"+hand).replaceChildren(...screenHotspots(hand));
         by("editor-"+hand).dataset.editing = String(hand === side);
-        by("png-"+hand).disabled = !enabled;
         for (const field of ["preset","theme","rotation"]) by(field+"-"+hand).value = String(screen[field]);
         const height = totalHeight(screen.modules);
         by("height-text-"+hand).textContent = t("已用 {used} / 128 px",{used:height});
@@ -939,7 +986,7 @@ function refreshControls(focus) {
     by("inspector-hint").hidden = Boolean(module);
     by("inspector-selection").hidden = !module;
     if (module) {
-        by("selected-title").textContent = `${t(SIDE_LABEL[side])} · ${t(module.name)}`;
+        by("selected-title").textContent = `${t(SIDE_LABEL[side])} · ${moduleName(module)}`;
         const up = toolButton("上移",() => moveModule(side,selectedIndex,-1,true));
         const down = toolButton("下移",() => moveModule(side,selectedIndex,1,true));
         const remove = toolButton("删除",() => removeModule(side,selectedIndex,true));
@@ -950,7 +997,8 @@ function refreshControls(focus) {
         by("selected-actions").replaceChildren(up,down,remove);
     }
     by("module-options").replaceChildren(...moduleOptions(module,remaining + (module?.height ?? 0),layoutChanged));
-    if (focus) by(focus)?.focus();
+    if (focus) by(focus)?.focus({preventScroll:true});
+    updateDownloads();
     drawScreens(performance.now());
 }
 
@@ -958,10 +1006,15 @@ const libraryTabs = {all:"全部分类",...CATEGORIES,custom:"自建模块"};
 let libraryCategory = "all";
 let libraryChoice;
 let libraryDraft;
+let libraryTarget = null;
 
 function chooseLibraryModule(module,choice) {
     libraryChoice = choice;
     libraryDraft = module ? createModule(module.type,module) : undefined;
+    if (libraryTarget && module && choice===module.type) {
+        const spec=TYPES[module.type], h=libraryTarget.height;
+        if (h>=spec.min && h<=(spec.max ?? SIZE)) libraryDraft.height=h;
+    }
 }
 
 function renderLibraryTabs(focus) {
@@ -1043,14 +1096,21 @@ function renderLibraryDetail(focus) {
     const now = performance.now();
     renderLibraryStatusPreviews(now);
     if (!libraryDraft) return;
-    by("library-module-name").textContent = t(libraryDraft.name)+" · 128 × "+libraryDraft.height+" px";
+    by("library-module-name").textContent = moduleName(libraryDraft)+" · 128 × "+libraryDraft.height+" px";
+    const room = SIZE-totalHeight(settings().modules)+(libraryTarget?.height ?? 0);
+    if (libraryDraft.height>room) {
+        by("library-message").textContent=t("剩余 {available} px，{module} 需要 {height} px。",
+            {available:room,module:moduleName(libraryDraft),height:libraryDraft.height});
+    }
     by("library-options").replaceChildren(...moduleOptions(libraryDraft,SIZE,renderLibraryDetail,"library-"));
     drawLibraryPreview(now);
     if (focus) by(focus)?.focus();
 }
 
 function renderLibrary(focus) {
-    by("library-title").textContent = t("模块库")+" · "+t(SIDE_LABEL[side]);
+    by("library-title").textContent = libraryTarget ?
+        [t("替换模块"),t(SIDE_LABEL[side]),moduleName(libraryTarget)].join(" · ") : t("模块库")+" · "+t(SIDE_LABEL[side]);
+    by("library-add").textContent = t(libraryTarget?"替换模块":"添加到布局");
     renderLibraryTabs();
     const builtIn = Object.keys(TYPES).filter(type => type !== "spacer").map(type => createModule(type));
     const entries = [...builtIn.map(module => ({module,saved:false})), ...config.library.map(module => ({module,saved:true}))];
@@ -1065,12 +1125,12 @@ function renderLibrary(focus) {
         const entry = toolButton("",() => {
             chooseLibraryModule(module,choice);
             renderLibrary(entry.id);
-        },t(module.name));
+        },moduleName(module));
         entry.className = "library-entry";
         entry.id = "library-entry-"+rows.length;
         entry.setAttribute("aria-pressed",row.dataset.selected);
         const name = document.createElement("strong");
-        name.textContent = t(module.name);
+        name.textContent = moduleName(module);
         const meta = document.createElement("small");
         meta.textContent = t(CATEGORIES[group]) + " · 128 × " + module.height + " px" + (saved ? " · " + t("自定义") : "");
         entry.append(name,meta);
@@ -1081,7 +1141,7 @@ function renderLibrary(focus) {
                 save();
                 if (choice === libraryChoice) chooseLibraryModule();
                 renderLibrary("library-tab-"+libraryCategory);
-            },t("删除 {module}",{module:t(module.name)}));
+            },t("删除 {module}",{module:moduleName(module)}));
             remove.className = "button";
             row.append(remove);
         }
@@ -1107,7 +1167,7 @@ function populateLibraryMenus() {
 }
 
 by("library-add").onclick = () => {
-    if (libraryDraft && insertModule(libraryDraft)) {
+    if (libraryDraft && insertModule(libraryDraft,libraryTarget)) {
         by("module-library").close();
         by("module-"+side+"-"+selectedIndex)?.focus();
     }
@@ -1136,8 +1196,10 @@ function renderBuilderOptions(focus) {
 }
 
 builderType.onchange = initBuilder;
-function openLibrary(hand) {
+by("replace-module").onclick = () => openLibrary(side,settings().modules[selectedIndex]);
+function openLibrary(hand,target=null) {
     if (side !== hand) selectModule(hand,-1);
+    libraryTarget = target;
     libraryCategory = "all";
     chooseLibraryModule();
     renderLibrary();
@@ -1493,11 +1555,23 @@ function pairedScreen(hand,art) {
 
 function applyPair(art) {
     previousPair = {screens:config.screens,side,selectedIndex};
-    config.screens = Object.fromEntries(SIDES.map(hand=>[hand,pairedScreen(hand,art)]));
+    if (by("art-only").checked && !by("art-only").disabled) {
+        config.screens = Object.fromEntries(SIDES.map(hand=>{
+            const screen=config.screens[hand];
+            const modules=screen.modules.map(m=>{
+                const copy=m.type==="scene" ? {...m,art} : {...m};
+                if (assets.has(m)) assets.set(copy,assets.get(m));
+                return copy;
+            });
+            return [hand,{...screen,preset:"custom",modules}];
+        }));
+    } else {
+        config.screens = Object.fromEntries(SIDES.map(hand=>[hand,pairedScreen(hand,art)]));
+    }
     PairedThemes.reset(performance.now());
     save();
-    selectModule("left",1);
-    note(PairedThemes.ready(art) ? "双屏主题已应用" : "主题图案加载中，请稍后再试。");
+    selectModule("left",config.screens.left.modules.findIndex(m=>m.type==="scene"));
+    PairedThemes.retry(art);
 }
 
 by("restore-pair").onclick = () => {
@@ -1509,47 +1583,6 @@ by("restore-pair").onclick = () => {
     PairedThemes.reset(performance.now());
     save(); refreshControls();
 };
-
-function refreshPairs() {
-    by("restore-pair").hidden = !previousPair;
-    const active=SIDES.map(hand=>config.screens[hand].enabled &&
-        config.screens[hand].modules.find(m=>m.type==="scene")?.art);
-    document.querySelector(".preview-stage").dataset.linked=String(active.every(Boolean));
-    for (const button of each("[data-pair]")) {
-        button.setAttribute("aria-pressed",String(active.every(art=>art===button.dataset.pair)));
-    }
-}
-
-function mountPairs() {
-    const list=by("pair-list");
-    for (const [art,label] of Object.entries(PairedThemes.names)) {
-        let button = list.querySelector('[data-pair="'+art+'"]');
-        if (!button) {
-            button=document.createElement("button");
-            button.type="button";
-            button.dataset.pair=art;
-            const canvas=Object.assign(document.createElement("canvas"),{width:260,height:96});
-            canvas.setAttribute("aria-hidden","true");
-            button.append(canvas,document.createElement("span"));
-            button.onclick=event=>{
-                applyPair(art);
-                // Let the keyboard preview receive typing immediately after a pointer click.
-                if (event.detail && button===document.activeElement) button.blur();
-            };
-            list.append(button);
-        }
-        button.title=t("应用到双屏")+" · "+t(label);
-        button.querySelector("span").textContent=t(label);
-    }
-    for (const hand of SIDES) {
-        const field=by("preset-"+hand);
-        field.querySelector("optgroup")?.remove();
-        const group=document.createElement("optgroup");
-        group.label=t("主题布局");
-        for (const [art,label] of Object.entries(PairedThemes.names)) group.append(new Option(t(label),art));
-        field.append(group);
-    }
-}
 
 function applyPreset(hand,name,scope,enable) {
     if (Object.hasOwn(PairedThemes.names,name)) {
@@ -1570,12 +1603,12 @@ function mountScreenEditors() {
         area.id = "editor-"+hand;
         area.querySelectorAll("[data-part]").forEach(element => { element.id = element.dataset.part+"-"+hand; });
         area.setAttribute("aria-labelledby","side-title-"+hand);
-        by("preview-"+hand).append(area);
+        by("editor-grid").append(area);
         by("theme-"+hand).onchange = e => update(hand,"theme",e.target.value);
         by("rotation-"+hand).onchange = e => update(hand,"rotation",Number(e.target.value));
         by("preset-"+hand).onchange = e => {
             applyPreset(hand,e.target.value);
-            save(); selectModule(hand,-1);
+            save(); selectModule(hand,config.screens[hand].modules.findIndex(m=>m.type==="scene"));
         };
         by("open-library-"+hand).onclick = () => openLibrary(hand);
         by("insert-spacer-"+hand).onclick = () => insertSpacer(hand);
@@ -1745,7 +1778,7 @@ by("config-file").onchange = async e => {
         previousPair = null;
         PairedThemes.reset(performance.now());
         side = SIDES.find(hand => config.screens[hand].enabled) ?? "left";
-        selectedIndex = -1;
+        selectedIndex = settings().modules.findIndex(m=>m.type==="scene");
         setKeymap(config.keymap); note("已导入布局");
     } catch (error) { note(t("导入失败")+" · "+t(error.message)); }
     finally { e.target.value = ""; }
@@ -1758,6 +1791,7 @@ by("asset-file").onchange = async e => {
     try {
         const frames = await readAsset(file);
         assets.set(module,frames);
+        if (SIDES.some(hand=>config.screens[hand].modules.includes(module))) save();
         state.kicked = performance.now();
         if (settings().modules[selectedIndex] === module) refreshControls();
         if (libraryDraft === module) renderLibraryDetail();
@@ -1770,14 +1804,39 @@ by("asset-file").onchange = async e => {
     finally { e.target.value = ""; }
 };
 
+// Keep the UI responsive to input without repainting identical LCD frames
+// and rewriting every key's accessibility state at the monitor refresh rate.
+let dirty = true, lastFrame, lastInput, lastSample = -1, deviceLit = false;
+for (const type of ["input","change","click","pointerdown","pointerup","keydown","keyup","blur"]) {
+    window.addEventListener(type,()=>{dirty=true;},true);
+}
 function tick(now) {
-    drawScreens(now);
-    const value = wpm()+" WPM";
-    if (by("wpm-value").value !== value) by("wpm-value").value = value;
-    for (const [id,until] of state.flashed) if (until <= now) state.flashed.delete(id);
-    for (const [id,button] of keyNodes) button.classList.toggle("active",state.held.has(id)||state.flashed.has(id));
-    const on = modifiers();
-    each("[data-mod],[data-lock]").forEach(b => b.setAttribute("aria-pressed",String(on.has(b.dataset.mod || b.dataset.lock))));
+    const frame = StudioWorkspace.timeline(now);
+    for (const [id,until] of state.flashed) {
+        if (until<=now) { state.flashed.delete(id); dirty=true; }
+    }
+    if (state.kicked!==lastInput || deviceLit!==(now<state.deviceUntil)) dirty=true;
+    const sample = Math.floor(now/200);
+    const localAnimation = SIDES.some(hand=>config.screens[hand].enabled &&
+        config.screens[hand].modules.some(m=>m.type==="sprite" || m.type==="asset"));
+    if (dirty || localAnimation || frame!==lastFrame || (state.recent.length && sample!==lastSample)) {
+        drawScreens(now);
+        const value = wpm()+" WPM";
+        if (by("wpm-value").value !== value) by("wpm-value").value = value;
+        lastFrame=frame;
+        lastSample=sample;
+    } else if (by("module-library").open) drawLibraryPreview(now);
+    if (dirty) {
+        for (const [id,button] of keyNodes) button.classList.toggle("active",state.held.has(id)||state.flashed.has(id));
+        const on = modifiers();
+        each("[data-mod],[data-lock]").forEach(b=>{
+            const value=String(on.has(b.dataset.mod || b.dataset.lock));
+            if (b.getAttribute("aria-pressed")!==value) b.setAttribute("aria-pressed",value);
+        });
+        lastInput=state.kicked;
+        deviceLit=now<state.deviceUntil;
+        dirty=false;
+    }
     requestAnimationFrame(tick);
 }
 
@@ -1789,7 +1848,7 @@ function applyLanguage() {
     pageLanguage.value = ColorViewLanguage.preference();
     for (const option of by("profile").options) option.textContent = t("档位 {count}",{count:option.value});
     populateLibraryMenus();
-    mountPairs();
+    StudioWorkspace.mount();
     by("palette").replaceChildren();
     paletteOptions();
     if (state.input) showInput(state.input.key,state.input.label);
@@ -1798,7 +1857,10 @@ function applyLanguage() {
 }
 pageLanguage.onchange = () => { ColorViewLanguage.select(pageLanguage.value); applyLanguage(); };
 createKeyboard();
+StudioWorkspace.start();
+PairedThemes.reset(performance.now());
 applyLanguage();
 PairedThemes.load();
+StudioDraft.warn();
 syncStatusSimulator();
 requestAnimationFrame(tick);

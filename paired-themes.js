@@ -3,28 +3,76 @@
 // The sheets hold artwork only. A pair occupies one 256 × 96 tile.
 // Draw the LCD overlays with the same integer-pixel primitives as the other modules.
 const PairedThemes = (() => {
-    const names = {panda:"双熊打字",orbit:"星际漫游",analog:"黑胶磁带",eyes:"机械之眼",quest:"像素冒险",meter:"极简仪表"};
+    // The order here is also the row order of themes/gallery.png.
+    // Each entry contains the name, accent colours, a 9 px motif and cover frame.
+    const handheld = {
+        isles:["方块浮岛","#00ff00","#ffff00",["...###...",".#######.","#########","##.###.##","#..#....#","#...#...#","#...#...#",".###.###.","...###..."],21],
+        rally:["霓虹拉力","#ff00ff","#00ffff",["##..##...","##..##...","..##..##.","..##..##.","##..##...","##..##...","#........","#........","#........"],8],
+        duel:["灵兽对决","#ffff00","#00ffff",["..#...#..",".##...##.","###...###","##..#..##","...###...","..#####..",".#######.",".#######.","..##.##.."],14],
+        farm:["风铃牧场","#00ff00","#ffff00",[".......##","......###","##...####","###..###.","####.##..",".#####...","....#....","....#....","..#####.."],1],
+        fleet:["星舰突围","#00ffff","#ffff00",["....#....","...###...","...###...","#..###..#","#.#####.#","#########","##.###.##","#...#...#","....#...."],7],
+        keep:["月下古堡","#00ffff","#ffff00",["....####.","..###....",".###.....","###......","###......","####....#",".########","..######.","....##..."],16],
+        reef:["珊瑚潜航","#ffff00","#ff00ff",["...####..","..#....#.",".#.##...#",".##.....#",".#......#","..#....#.","...####..","##.......","##......."],13],
+        hoops:["街机投篮","#ffff00","#ff0000",["...###...",".##.#.##.",".#..#..#.","#.#.#.#.#","#########","#.#.#.#.#",".#..#..#.",".##.#.##.","...###..."],20],
+    };
+    const classic = {panda:"双熊打字",orbit:"星际漫游",analog:"黑胶磁带",eyes:"机械之眼",quest:"像素冒险",meter:"极简仪表"};
+    const names = {...classic,...Object.fromEntries(Object.entries(handheld).map(([k,[name]])=>[k,name]))};
+    const order = [...Object.keys(handheld), ...Object.keys(classic)];
     const metrics = {layer:"当前层",wpm:"WPM",last:"最近键值",none:"隐藏数据"};
     const content = {...metrics,mods:"修饰键与锁定",wave:"WPM 波形",layers:"层级刻度"};
     const sheets = new Map();
     const frames = 60, frameMs = 100, height = 96;
-    let start = 0, keyStart = 0, lastKick = 0;
+    let start = 0, keyStart = null, keyUntil = 0, lastKick = 0, held = null;
+    const covers = new Image();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
     function load() {
-        for (const name of Object.keys(names)) {
-            if (name === "meter") continue;
-            const image = new Image();
-            sheets.set(name,image);
-            image.onload = () => poster(name);
-            image.onerror = () => note("主题图案加载失败，请刷新重试。");
-            image.src = "themes/" + name + ".png?v=1";
-        }
+        // A single small contact sheet is sufficient until a theme is selected.
+        covers.onload = () => order.forEach(art => poster(art));
+        covers.onerror = () => order.forEach(art => { if (ready(art)) poster(art); });
+        covers.src = source("gallery");
         poster("meter");
     }
 
+    function source(name) {
+        return "themes/"+name+".png?v=1";
+    }
+
+    function request(art) {
+        if (art === "meter" || !Object.hasOwn(names,art)) return;
+        const image = new Image();
+        sheets.set(art,image);
+        image.onload = () => {
+            if (sheets.get(art)!==image) return;
+            if (!covers.naturalWidth) poster(art);
+            drawScreens(performance.now());
+            updateDownloads();
+        };
+        image.onerror = () => {
+            if (sheets.get(art)===image) note("主题图案加载失败，请刷新重试。");
+        };
+        image.src = source(art);
+        // A decoded sheet is almost 6 MiB. Retain the two LCDs and a preview.
+        if (sheets.size>4) {
+            const keep = new Set([art,...SIDES.flatMap(hand=>config.screens[hand].modules.map(m=>m.art))]);
+            for (const name of sheets.keys()) {
+                if (sheets.size<=4) break;
+                if (!keep.has(name)) sheets.delete(name);
+            }
+        }
+    }
+
     function ready(art) {
+        if (art === "meter") return true;
+        if (!sheets.has(art)) request(art);
         const image = sheets.get(art);
-        return art === "meter" || (image?.naturalWidth === 1280 && image.naturalHeight === 1152);
+        return image?.naturalWidth === 1280 && image.naturalHeight === 1152;
+    }
+
+    function retry(art) {
+        const image=sheets.get(art);
+        if (image?.complete && !ready(art)) sheets.delete(art);
+        ready(art);
     }
 
     function artwork(ctx,art,hand,index,y) {
@@ -34,21 +82,44 @@ const PairedThemes = (() => {
 
     function reset(now) {
         start = now;
-        keyStart = 0;
+        keyStart = null;
+        keyUntil = 0;
         lastKick = state.kicked;
+        held = reduce.matches ? 0 : null;
+    }
+
+    // Scrubbing affects the preview only. The layout keeps its configured mode.
+    function seek(index) {
+        held = (index + frames) % frames;
+    }
+
+    function play(module,now) {
+        start = now - (held ?? 0)*frameMs/Number(module.speed);
+        if (module.animation==="key") {
+            keyStart = start;
+            keyUntil = start + frames*frameMs/Number(module.speed);
+            lastKick = state.kicked;
+        }
+        held = null;
+    }
+
+    function playing(module,now) {
+        return held===null && module.animation!=="still" && (module.animation!=="key" || now<keyUntil);
     }
 
     // Repeated keystrokes extend the active sequence without rewinding both hands.
     function frame(module,now) {
+        if (module.animation === "still") return 0;
+        if (held !== null) return held;
         const speed = Number(module.speed);
         let elapsed = now - start;
-        if (module.animation === "still") return 0;
         if (module.animation === "key") {
             if (lastKick !== state.kicked) {
-                if (!keyStart || (state.kicked - lastKick)*speed >= frames*frameMs) keyStart = state.kicked;
+                if (keyStart === null || state.kicked >= keyUntil) keyStart = state.kicked;
                 lastKick = state.kicked;
+                keyUntil = lastKick + frames*frameMs/speed;
             }
-            if (!keyStart || (now - lastKick)*speed >= frames*frameMs) return 0;
+            if (keyStart === null || now>=keyUntil) return 0;
             elapsed = now - keyStart;
         }
         return Math.floor(Math.max(0,elapsed)*speed/frameMs) % frames;
@@ -165,6 +236,9 @@ const PairedThemes = (() => {
         } else if (ready(module.art)) {
             artwork(pen,module.art,hand,index,y);
             if (module.art==="eyes") eyeData(module.metric,y,fg);
+        } else if (covers.naturalWidth===256 && !sheets.get(module.art)?.complete) {
+            pen.drawImage(covers,hand==="left"?0:128,order.indexOf(module.art)*height,128,height,0,y,128,height);
+            if (module.art==="eyes") eyeData(module.metric,y,fg);
         } else {
             center(sheets.get(module.art)?.complete ? "!" : "...",0,y,128,height,2,fg);
         }
@@ -205,7 +279,20 @@ const PairedThemes = (() => {
         if (kind==="last") return fitted(value(kind),4,y,120,h,fg);
         const isLayer=kind==="layer", label=isLayer ? layerText() : "WPM";
         const data=value(kind);
-        if (style==="orbit") {
+        if (Object.hasOwn(handheld,style)) {
+            const [,a,b,icon] = handheld[style];
+            const ink = module.foreground!=="auto" ? fg : fg===BLACK ? BLUE : left ? a : b;
+            drawStatusPixels(icon,5,top+4,ink);
+            if (isLayer) {
+                if(ink===BLUE || ink===BLACK) fitted(data,20,y,25,h,ink);
+                else tag(data,20,top+2,25,ink);
+                fitted(label,48,y,77,h,fg);
+            } else {
+                fitted(data,17,y,27,h,fg);
+                fitted(label,45,y,24,h,ink);
+                graph(now,76,top+12,12,ink);
+            }
+        } else if (style==="orbit") {
             for (const x of [6,117]) {
                 paint(x,top+4,5,1,color); paint(x,top+10,5,1,color);
                 paint(x===6?6:121,top+4,1,7,color);
@@ -254,15 +341,18 @@ const PairedThemes = (() => {
         }
     }
 
-    function poster(art) {
+    function poster(art,index) {
         const canvas = document.querySelector('[data-pair="'+art+'"] canvas');
-        if (!canvas || !ready(art)) return;
+        if (!canvas) return;
+        const cover = index===undefined && covers.naturalWidth===256 && covers.naturalHeight===height*(order.length-1);
+        if (!cover && !ready(art)) return;
         const ctx=canvas.getContext("2d");
         for (const [n,hand] of SIDES.entries()) {
             paint(0,0,128,96,BLACK);
-            if (art==="meter") gauge(n?"wpm":"layer",0,WHITE,0);
+            if (art==="meter") gauge(n?"wpm":"layer",0,WHITE,index||0);
             else {
-                artwork(pen,art,hand,0,0);
+                if (cover) pen.drawImage(covers,128*n,order.indexOf(art)*height,128,height,0,0,128,height);
+                else artwork(pen,art,hand,index ?? handheld[art]?.[4] ?? 0,0);
                 if (art==="eyes") eyeData(n?"wpm":"layer",0,WHITE);
             }
             ctx.drawImage(back,0,0,128,96,n*132,0,128,96);
@@ -275,13 +365,13 @@ const PairedThemes = (() => {
         const canvas=Object.assign(document.createElement("canvas"),{width:128,height:128});
         const ctx=canvas.getContext("2d",{willReadFrequently:true});
         ctx.fillStyle=BLACK; ctx.fillRect(0,0,128,128);
-        const encoded=ZmkProject.encode([],COLORS);
+        const encoded=ZmkProject.encode([],COLORS), write=ZmkProject.frameWriter(COLORS);
         for(let i=0;i<frames;i++) {
             artwork(ctx,module.art,hand,i,16);
-            encoded.frames.push(ZmkProject.encode([{canvas,ms:frameMs}],COLORS).frames[0]);
+            encoded.frames.push(write({canvas,ms:frameMs}));
         }
         return encoded;
     }
 
-    return {names,metrics,content,load,reset,ready,frame,scene,readout,encode,poster};
+    return {names,handheld,order,metrics,content,load,reset,ready,retry,frame,scene,readout,encode,poster,seek,play,playing};
 })();

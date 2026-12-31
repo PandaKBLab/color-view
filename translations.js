@@ -6,6 +6,42 @@ const ColorViewLanguage = (() => {
     const messages = new Map();
     // The first column is the Simplified Chinese source. Keep the other columns in columnOrder.
     const rows = `
+未能恢复部分图片，请重新选择素材。|Some images could not be restored. Select them again.|部分圖片無法還原，請重新選擇素材。|一部の画像を復元できません。もう一度選択してください。|Einige Bilder konnten nicht geladen werden. Wähle sie erneut aus.|Certaines images n’ont pas pu être restaurées. Sélectionnez-les de nouveau.|No se pudieron restaurar algunas imágenes. Selecciónalas de nuevo.|Não foi possível restaurar algumas imagens. Selecione-as de novo.|일부 이미지를 복원하지 못했습니다. 다시 선택하세요.|Non è stato possibile ripristinare alcune immagini. Selezionale di nuovo.|Не удалось восстановить часть изображений. Выберите их снова.|Nie można przywrócić części obrazów. Wybierz je ponownie.
+替换模块|Replace module|替換模組|モジュールを置換|Modul ersetzen|Remplacer le module|Reemplazar módulo|Substituir módulo|모듈 교체|Sostituisci modulo|Заменить модуль|Zamień moduł
+方块浮岛|Block Isles|方塊浮島|ブロック浮島|Blockinseln|Îles cubiques|Islas de bloques|Ilhas de blocos|블록 섬|Isole di cubi|Блочные острова|Wyspy z klocków
+霓虹拉力|Neon Rally|霓虹拉力|ネオンラリー|Neon-Rallye|Rallye néon|Rally neón|Rali neon|네온 랠리|Rally neon|Неоновое ралли|Neonowy rajd
+灵兽对决|Spirit Duel|靈獸對決|精霊バトル|Geisterduell|Duel des esprits|Duelo de espíritus|Duelo de espíritos|정령 대결|Duello degli spiriti|Дуэль духов|Pojedynek duchów
+风铃牧场|Windchime Farm|風鈴牧場|風鈴牧場|Windspielhof|Ferme du carillon|Granja del viento|Fazenda dos sinos|풍경 목장|Fattoria del vento|Звонкая ферма|Farma dzwonków
+星舰突围|Starship Escape|星艦突圍|星艦脱出|Sternenflucht|Évasion stellaire|Fuga estelar|Fuga estelar|우주선 탈출|Fuga stellare|Звёздный прорыв|Gwiezdna ucieczka
+月下古堡|Moonlit Keep|月下古堡|月夜の古城|Mondscheinburg|Château sous la lune|Castillo lunar|Castelo ao luar|달빛 고성|Castello al chiaro di luna|Лунный замок|Księżycowy zamek
+珊瑚潜航|Coral Dive|珊瑚潛航|サンゴの海|Korallentauchgang|Plongée corallienne|Arrecife de coral|Mergulho nos corais|산호 탐험|Tra i coralli|Коралловый риф|Rafa koralowa
+街机投篮|Arcade Hoops|街機投籃|アーケードバスケ|Arcade-Basketball|Basket arcade|Baloncesto arcade|Basquete arcade|아케이드 농구|Basket arcade|Аркадный баскетбол|Kosz retro
+撤销|Undo|復原|元に戻す|Rückgängig|Annuler|Deshacer|Desfazer|실행 취소|Annulla|Отменить|Cofnij
+重做|Redo|重做|やり直す|Wiederholen|Rétablir|Rehacer|Refazer|다시 실행|Ripristina|Повторить|Ponów
+工作区|Workspace|工作區|ワークスペース|Arbeitsbereich|Espace de travail|Área de trabajo|Área de trabalho|작업 영역|Area di lavoro|Рабочая область|Obszar roboczy
+主题|Themes|主題|テーマ|Designs|Thèmes|Temas|Temas|테마|Temi|Темы|Motywy
+布局|Layout|版面|配置|Layout|Disposition|Diseño|Layout|배치|Layout|Макет|Układ
+设置|Settings|設定|設定|Optionen|Réglages|Ajustes|Ajustes|설정|Opzioni|Настройки|Opcje
+模拟|Simulate|模擬|シミュレート|Test|Test|Simular|Simular|시뮬레이션|Simula|Тест|Test
+键位|Keys|鍵位|キー|Tasten|Touches|Teclas|Teclas|키|Tasti|Клавиши|Klawisze
+筛选主题|Filter themes|篩選主題|テーマを絞り込む|Designs filtern|Filtrer les thèmes|Filtrar temas|Filtrar temas|테마 필터|Filtra temi|Фильтр тем|Filtruj motywy
+全部|All|全部|すべて|Alle|Tous|Todos|Todos|전체|Tutti|Все|Wszystkie
+掌机|Handheld|掌機|携帯ゲーム|Handheld|Console|Portátil|Portátil|휴대용|Console|Ретро|Konsole
+经典|Classic|經典|定番|Klassik|Classique|Clásicos|Clássicos|클래식|Classici|Классика|Klasyka
+收藏|Favorites|收藏|お気に入り|Favoriten|Favoris|Favoritos|Favoritos|즐겨찾기|Preferiti|Избранное|Ulubione
+取消收藏|Remove favorite|取消收藏|お気に入りから削除|Favorit entfernen|Retirer des favoris|Quitar de favoritos|Remover dos favoritos|즐겨찾기 해제|Rimuovi dai preferiti|Убрать из избранного|Usuń z ulubionych
+点星标收藏常用主题。|Star a theme to keep it here.|點星號收藏常用主題。|星印でテーマをお気に入りに追加できます。|Markiere ein Design mit dem Stern.|Marquez un thème avec l’étoile pour le retrouver ici.|Marca un tema con la estrella para guardarlo aquí.|Marque um tema com a estrela para salvá-lo aqui.|별표로 테마를 즐겨찾기에 추가하세요.|Usa la stella per salvare un tema qui.|Нажмите на звезду, чтобы добавить тему.|Oznacz motyw gwiazdką, aby go tu zapisać.
+只换图案|Artwork only|只換圖案|絵柄のみ|Nur Grafik|Image seule|Solo imagen|Só a arte|그림만 변경|Solo grafica|Только рисунок|Tylko grafika
+预览大小|Preview size|預覽大小|プレビュー倍率|Vorschaugröße|Taille de l’aperçu|Tamaño de vista previa|Tamanho da prévia|미리보기 크기|Dimensioni anteprima|Масштаб просмотра|Rozmiar podglądu
+原尺寸|Actual size|原始尺寸|等倍|Originalgröße|Taille réelle|Tamaño real|Tamanho real|실제 크기|Dimensioni reali|Исходный размер|Rozmiar oryginalny
+适应窗口|Fit to window|符合視窗|ウィンドウに合わせる|Einpassen|Ajuster à la fenêtre|Ajustar a ventana|Ajustar à janela|창에 맞추기|Adatta alla finestra|По размеру окна|Dopasuj do okna
+动画预览|Animation preview|動畫預覽|アニメーションのプレビュー|Animationsvorschau|Aperçu de l’animation|Vista previa de la animación|Prévia da animação|애니메이션 미리보기|Anteprima animazione|Просмотр анимации|Podgląd animacji
+上一帧|Previous frame|上一影格|前のフレーム|Vorheriger Frame|Image précédente|Fotograma anterior|Quadro anterior|이전 프레임|Fotogramma precedente|Предыдущий кадр|Poprzednia klatka
+下一帧|Next frame|下一影格|次のフレーム|Nächster Frame|Image suivante|Fotograma siguiente|Próximo quadro|다음 프레임|Fotogramma successivo|Следующий кадр|Następna klatka
+预览帧|Preview frame|預覽影格|プレビューフレーム|Vorschauframe|Image à afficher|Fotograma de vista previa|Quadro da prévia|미리보기 프레임|Fotogramma di anteprima|Кадр просмотра|Klatka podglądu
+暂停预览|Pause preview|暫停預覽|一時停止|Vorschau anhalten|Suspendre l’aperçu|Pausar vista previa|Pausar prévia|미리보기 일시 정지|Pausa anteprima|Пауза|Wstrzymaj podgląd
+播放预览|Play preview|播放預覽|再生|Vorschau abspielen|Lire l’aperçu|Reproducir vista previa|Reproduzir prévia|미리보기 재생|Riproduci anteprima|Воспроизвести|Odtwórz podgląd
+无法自动保存，请导出布局。|Auto-save unavailable. Export your layout.|無法自動儲存，請匯出版面。|自動保存できません。レイアウトを書き出してください。|Automatisches Speichern nicht möglich. Bitte exportiere das Layout.|Enregistrement automatique indisponible. Exportez votre disposition.|No se pudo guardar automáticamente. Exporta el diseño.|Não foi possível salvar automaticamente. Exporte o layout.|자동 저장할 수 없습니다. 레이아웃을 내보내세요.|Salvataggio automatico non disponibile. Esporta il layout.|Автосохранение недоступно. Экспортируйте макет.|Autozapis jest niedostępny. Wyeksportuj układ.
 双屏联动主题|Dual-screen themes|雙螢幕連動主題|2画面連動テーマ|Designs für beide Displays|Thèmes pour deux écrans|Temas de doble pantalla|Temas para duas telas|듀얼 화면 연동 테마|Temi per due schermi|Темы для двух экранов|Motywy na dwa ekrany
 双熊打字|Typing Pandas|雙熊打字|タイピングパンダ|Tippende Pandas|Pandas au clavier|Pandas al teclado|Pandas digitando|타자 치는 판다|Panda alla tastiera|Панды за клавишами|Piszące pandy
 星际漫游|Orbit|星際漫遊|宇宙の旅|Weltraumreise|Voyage spatial|Viaje espacial|Viagem espacial|우주 여행|Viaggio spaziale|Полёт в космос|Kosmiczna podróż

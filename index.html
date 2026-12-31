@@ -5,71 +5,171 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Color View Studio · 显示配置</title>
   <meta name="description" content="组合显示模块并实时预览 Color View 的 128 × 128 八色画面。">
-  <link rel="stylesheet" href="style.css?v=8">
-  <script defer src="translations.js?v=13"></script>
+  <meta name="theme-color" content="#161a1f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%236ae7b7'/%3E%3Cpath fill='%23101317' d='M4 5h24v16H4zM6 25h6v2H6zM22 25h4v2h-4z'/%3E%3Cpath fill='%236ae7b7' d='M8 9h3v6H8zM21 9h3v6h-3zM13 16h6v2h-6z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=9">
+  <script defer src="translations.js?v=14"></script>
   <script defer src="demo-data.js?v=9"></script>
   <script defer src="zmk-layout.js?v=8"></script>
-  <script defer src="zmk-project.js?v=4"></script>
-  <script defer src="paired-themes.js?v=1"></script>
-  <script defer src="studio.js?v=16"></script>
+  <script defer src="zmk-project.js?v=5"></script>
+  <script defer src="paired-themes.js?v=2"></script>
+  <script defer src="workspace.js?v=1"></script>
+  <script defer src="studio.js?v=17"></script>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-2"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12h2"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7V5h6l2 2h10v13H3ZM3 11h18"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-3 0-7 0-10 2Zm0 0v14"/></symbol>
+    <symbol id="i-panels" viewBox="0 0 24 24"><path d="M3 5h7v14H3zM14 5h7v14h-7z"/></symbol>
+    <symbol id="i-pixels" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></symbol>
+    <symbol id="i-sim" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M2 5h20v14H2zm4 4h.2m4 0h.2m4 0h.2m4 0h.2M6 12h.2m4 0h.2m4 0h.2m4 0h.2M8 15h8"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-previous" viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7Z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="i-fav" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5 1.2-7-5-5 7-1Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  </svg>
   <header class="top">
-    <div class="top-inner">
-      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Color View Studio</strong><span>显示配置</span></div></div>
-      <div class="top-actions"><select id="language" aria-label="语言"></select><button type="button" id="import-config" class="button">导入布局</button><button type="button" id="export-config" class="button primary">导出 ZMK 布局</button><input id="config-file" type="file" accept=".json,application/json" hidden></div>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#66edbc" d="M4 3H30V6H33V28H30V31H4V28H1V6H4Z"/>
+        <path fill="#10201e" d="M5 7H29V22H5Z M6 25H12V27H6Z M24 25H27V27H24Z"/>
+        <path fill="#66edbc" d="M9 11H12V16H9Z M22 11H25V16H22Z M14 17H20V19H14Z"/>
+        <path fill="#ff80ac" d="M7 17H11V19H7Z M23 17H27V19H23Z"/>
+        <path fill="#f9d95a" d="M18 25H21V27H18Z"/>
+      </svg>
+      <h1>Color View <span>Studio</span></h1>
+    </div>
+    <div class="undo-tools">
+      <button type="button" id="history-undo" class="icon-button" title="撤销" aria-label="撤销"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-undo"></use></svg></button>
+      <button type="button" id="history-redo" class="icon-button" title="重做" aria-label="重做"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-redo"></use></svg></button>
+    </div>
+    <div class="top-actions">
+      <a class="icon-button docs" title="Color View 项目文档" aria-label="Color View 项目文档" href="https://github.com/PandaKBLab/color-view" target="_blank" rel="noopener"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-doc"></use></svg></a>
+      <div class="locale-switch"><span id="language-tag" aria-hidden="true"></span><select id="language" aria-label="语言"></select></div>
+      <button type="button" id="import-config" class="button" aria-label="导入布局" title="导入布局"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-open"></use></svg><span>导入布局</span></button>
+      <button type="button" id="export-config" class="button primary" aria-label="导出 ZMK 布局" title="导出 ZMK 布局"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-save"></use></svg><span>导出 ZMK 布局</span></button>
+      <input id="config-file" type="file" accept=".json,application/json" hidden>
     </div>
   </header>
-  <main>
-    <section class="intro">
-      <div><h1>Color View 屏幕布局</h1><p>预览左右两块 128 × 128 八色屏。点选画面中的模块，即可调整样式和顺序。</p></div>
+  <main class="workspace" data-tab="themes">
+    <nav id="workspace-tabs" aria-label="工作区">
+      <button type="button" data-tab="themes" aria-controls="theme-panel"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-pixels"></use></svg><span>主题</span></button>
+      <button type="button" data-tab="layout" aria-controls="editor-grid"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-layers"></use></svg><span>布局</span></button>
+      <button type="button" data-tab="settings" aria-controls="inspector-panel"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-settings"></use></svg><span>设置</span></button>
+      <button type="button" data-tab="sim" aria-controls="simulation-panel"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-sim"></use></svg><span>模拟</span></button>
+      <button type="button" data-tab="keys" aria-controls="keyboard-panel"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-keyboard"></use></svg><span>键位</span></button>
+    </nav>
+    <section id="theme-panel" class="paired-picker" aria-labelledby="paired-heading">
+      <div class="gallery-head">
+        <div class="section-title">
+          <h2 id="paired-heading"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-pixels"></use></svg><span>双屏联动主题</span></h2>
+          <span class="count" id="theme-count"></span>
+        </div>
+        <div class="filters" role="group" aria-label="筛选主题">
+          <button data-group="all" type="button">全部</button>
+          <button data-group="handheld" type="button">掌机</button>
+          <button data-group="classic" type="button">经典</button>
+          <button data-group="favorites" type="button" title="收藏" aria-label="收藏"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-fav"></use></svg></button>
+        </div>
+      </div>
+      <div id="pair-list"></div>
+      <p class="no-results" id="favorites-empty" hidden>点星标收藏常用主题。</p>
+      <div class="gallery-foot">
+        <label class="checkbox"><input type="checkbox" id="art-only"><span>只换图案</span></label>
+        <button type="button" id="restore-pair" title="恢复之前的布局" aria-label="恢复之前的布局" hidden><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-undo"></use></svg><span>恢复之前的布局</span></button>
+      </div>
     </section>
-    <div class="workspace">
+    <div class="middle">
       <section class="panel preview" aria-labelledby="preview-title">
-        <div class="section-title"><h2 id="preview-title">双屏预览</h2><span class="panel-meta">128 × 128 px / 屏</span></div>
-        <section class="paired-picker" aria-labelledby="paired-heading">
-          <div class="paired-heading">
-            <h3 id="paired-heading">双屏联动主题</h3>
-            <span>点击主题同时设置左右屏。图案与数据可分别调整。</span>
-            <button type="button" id="restore-pair" class="button" hidden>恢复之前的布局</button>
+        <div class="preview-heading">
+          <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-panels"></use></svg><span id="preview-title">双屏预览</span></h2>
+          <strong id="theme-title"></strong>
+          <div class="palette" aria-label="屏幕可用颜色"><span>原生 8 色</span><div id="palette"></div></div>
+          <div class="zoom-tools" role="group" aria-label="预览大小">
+            <button id="native-size" type="button" title="原尺寸" aria-label="原尺寸">1×</button>
+            <button type="button" id="fit-size" class="icon-button" title="适应窗口" aria-label="适应窗口"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-fit"></use></svg></button>
           </div>
-          <div id="pair-list"></div>
-        </section>
+        </div>
         <div class="preview-stage">
           <article id="preview-left" class="preview-side">
             <div class="screen-viewport">
-              <div class="screen-header"><button type="button" data-side="left" class="side-button">左屏</button><label class="checkbox"><input type="checkbox" data-screen-power="left">启用</label></div>
+              <div class="screen-header"><button type="button" data-side="left" class="side-button" aria-label="左屏"><b aria-hidden="true">L</b><span>左屏</span></button><button type="button" class="png" id="png-left" aria-label="保存 PNG" title="保存 PNG"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-save"></use></svg>PNG</button><label class="checkbox"><input type="checkbox" data-screen-power="left"><span class="sr-only">启用</span></label></div>
               <div id="active-left" class="display-bezel"><div class="screen-face"><canvas id="lcd-left" width="128" height="128" aria-label="左屏实时画面" role="img"></canvas><div id="hotspots-left" class="hotspots" role="group" aria-label="左屏模块"></div></div></div>
               <button type="button" id="off-left" class="off-screen" data-side="left" hidden>左屏已关闭</button>
             </div>
           </article>
           <article id="preview-right" class="preview-side">
             <div class="screen-viewport">
-              <div class="screen-header"><button type="button" data-side="right" class="side-button">右屏</button><label class="checkbox"><input type="checkbox" data-screen-power="right">启用</label></div>
+              <div class="screen-header"><button type="button" data-side="right" class="side-button" aria-label="右屏"><b aria-hidden="true">R</b><span>右屏</span></button><button type="button" class="png" id="png-right" aria-label="保存 PNG" title="保存 PNG"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-save"></use></svg>PNG</button><label class="checkbox"><input type="checkbox" data-screen-power="right"><span class="sr-only">启用</span></label></div>
               <div id="active-right" class="display-bezel"><div class="screen-face"><canvas id="lcd-right" width="128" height="128" aria-label="右屏实时画面" role="img"></canvas><div id="hotspots-right" class="hotspots" role="group" aria-label="右屏模块"></div></div></div>
               <button type="button" id="off-right" class="off-screen" data-side="right" hidden>右屏已关闭</button>
             </div>
           </article>
         </div>
-        <div class="palette" aria-label="屏幕可用颜色"><span>原生 8 色</span><div id="palette"></div></div>
+        <div id="transport" class="transport" role="group" aria-label="动画预览">
+          <button type="button" id="prev-frame" class="icon-button" title="上一帧" aria-label="上一帧"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-previous"></use></svg></button>
+          <button id="toggle-play" type="button" class="icon-button"><svg aria-hidden="true" class="icon pause" viewBox="0 0 24 24"><use href="#i-pause"></use></svg><svg aria-hidden="true" class="icon play" viewBox="0 0 24 24"><use href="#i-play"></use></svg></button>
+          <button type="button" id="next-frame" class="icon-button" title="下一帧" aria-label="下一帧"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-next"></use></svg></button>
+          <input type="range" id="scrub" min="0" max="59" step="1" value="0" aria-label="预览帧">
+          <output id="frame-counter" for="scrub">01 / 60</output>
+          <select id="timeline-speed" aria-label="播放速度">
+            <option value="0.5">0.5×</option><option value="1">1×</option>
+            <option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+        </div>
+      </section>
         <template id="side-editor-template">
           <section class="side-editor">
-            <div class="side-editor-heading"><h3 data-part="side-title">布局与模块</h3><button type="button" data-part="png" class="button" aria-label="保存 PNG">PNG</button></div>
+            <div class="side-editor-heading"><h3 data-part="side-title"></h3><span data-part="height-text"></span></div>
             <div class="editor-fields"><label class="editor-field">预设<select data-part="preset"><option value="custom" disabled>自定义</option><option value="status">日常状态</option><option value="pixel">像素互动</option><option value="keys">键位与外设</option></select></label><label class="editor-field">底色<select data-part="theme"><option value="dark">黑底</option><option value="light">白底</option></select></label><label class="editor-field">方向<select data-part="rotation"><option value="0">0°</option><option value="180">180°</option></select></label></div>
-            <div class="height-budget"><progress data-part="height-meter" max="128" aria-label="已用画面高度"></progress><span data-part="height-text"></span></div>
+            <div class="height-budget"><progress data-part="height-meter" max="128" aria-label="已用画面高度"></progress></div>
             <div class="module-tools"><button type="button" data-part="open-library" class="button primary">添加模块</button><button type="button" data-part="insert-spacer" class="button">插入空行</button></div>
             <div data-part="modules" class="modules"></div><p data-part="empty-layout" class="module-hint" hidden>从模块库添加内容。</p>
           </section>
         </template>
-      </section>
+      <div class="layout-scroll">
+      <div id="editor-grid"></div>
+    <section class="panel layout" id="keyboard-panel" aria-labelledby="keyboard-title">
+      <div class="section-title">
+        <div><h2 id="keyboard-title"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-keyboard"></use></svg>键位与输入</h2><span class="panel-meta" id="keymap-info">Sofle 示例配列</span></div>
+        <div class="keyboard-info"><span id="last-event" aria-live="polite">等待输入</span><label class="checkbox"><input type="checkbox" id="keyboard-capture" checked> 键盘输入</label></div>
+      </div>
+      <div class="keymap-tools">
+        <button type="button" id="load-keymap" class="button">导入 .keymap</button><input id="keymap-file" type="file" accept=".keymap,.dts,.txt" hidden>
+        <button type="button" id="load-physical" class="button" disabled>导入物理配列</button><input id="physical-file" type="file" accept=".dtsi,.dts,.overlay,.txt" hidden>
+        <label>配列 <select id="keymap-layout" disabled><option value="auto">自动匹配</option><option value="grid">顺序网格</option><option value="sofle">Sofle 示例</option><option value="silakka">Silakka 示例</option><option value="physical">物理配列</option></select></label>
+        <button type="button" id="reset-keymap" class="button" hidden>恢复示例</button>
+      </div>
+      <p class="module-hint">导入 .keymap 读取键值和层。可追加含 key_physical_attrs 的 .dtsi 获取实际位置。文件在浏览器中处理。</p>
+      <div class="key-layout"><h3>键位与外设</h3><div class="keymap-tools">
+        <label>显示方式 <select id="key-display"><option value="split">双屏分别显示本侧</option><option value="single">单屏显示两半键盘</option></select></label>
+        <label id="key-target-wrap" hidden>目标屏 <select id="key-target"><option value="left">左屏</option><option value="right">右屏</option></select></label>
+        <button type="button" id="apply-key-display" class="button">应用键位预设</button>
+      </div><p class="module-hint">应用后会替换目标屏的模块。单屏模式保留另一屏的其他内容。</p></div>
+      <div class="board-wrap">
+        <div class="half"><div class="half-title"><strong>左手</strong><span id="left-hw">五向开关</span></div><div id="keyboard-left" class="keys-surface" role="group" aria-label="左手按键"></div></div>
+        <div class="half"><div class="half-title"><strong>右手</strong><span id="right-hw">旋钮</span></div><div id="keyboard-right" class="keys-surface" role="group" aria-label="右手按键"></div></div>
+      </div>
+    </section>
+      </div>
+    </div>
       <aside class="workspace-sidebar">
-      <section class="panel inspector" aria-labelledby="inspector-title">
-        <div class="section-title"><h2 id="inspector-title">模块设置</h2></div>
+      <section class="panel inspector" id="inspector-panel" aria-labelledby="inspector-title">
+        <div class="section-title"><h2 id="inspector-title"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-settings"></use></svg>模块设置</h2></div>
         <p id="inspector-hint" class="module-hint">点击预览或布局列表中的模块。</p>
-        <div id="inspector-selection" hidden><div class="subhead" id="selected-title"></div><div id="selected-actions" class="module-tools"></div><div id="module-options" class="module-options"></div></div>
+        <div id="inspector-selection" hidden><div class="subhead" id="selected-title"></div><div id="selected-actions" class="module-tools"></div><div id="module-options" class="module-options"></div><button type="button" id="replace-module" class="button">替换模块</button></div>
       </section>
-      <section class="panel sim" aria-labelledby="sim-title">
-        <div class="section-title"><h2 id="sim-title">状态模拟</h2><span class="badge">浏览器</span></div>
+      <section class="panel sim" id="simulation-panel" aria-labelledby="sim-title">
+        <div class="section-title"><h2 id="sim-title"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><use href="#i-sim"></use></svg>状态模拟</h2><span class="badge">浏览器</span></div>
         <div class="fields">
           <label><span>模拟侧</span><select id="status-side"><option value="left">左手</option><option value="right">右手</option></select></label>
           <label><span>预览场景</span><select id="status-scene">
@@ -106,30 +206,7 @@
         </div>
       </section>
       </aside>
-    <section class="panel layout" aria-labelledby="keyboard-title">
-      <div class="section-title">
-        <div><h2 id="keyboard-title">键位与输入</h2><span class="panel-meta" id="keymap-info">Sofle 示例配列</span></div>
-        <div class="keyboard-info"><span id="last-event" aria-live="polite">等待输入</span><label class="checkbox"><input type="checkbox" id="keyboard-capture" checked> 键盘输入</label></div>
-      </div>
-      <div class="keymap-tools">
-        <button type="button" id="load-keymap" class="button">导入 .keymap</button><input id="keymap-file" type="file" accept=".keymap,.dts,.txt" hidden>
-        <button type="button" id="load-physical" class="button" disabled>导入物理配列</button><input id="physical-file" type="file" accept=".dtsi,.dts,.overlay,.txt" hidden>
-        <label>配列 <select id="keymap-layout" disabled><option value="auto">自动匹配</option><option value="grid">顺序网格</option><option value="sofle">Sofle 示例</option><option value="silakka">Silakka 示例</option><option value="physical">物理配列</option></select></label>
-        <button type="button" id="reset-keymap" class="button" hidden>恢复示例</button>
-      </div>
-      <p class="module-hint">导入 .keymap 读取键值和层。可追加含 key_physical_attrs 的 .dtsi 获取实际位置。文件在浏览器中处理。</p>
-      <div class="key-layout"><h3>键位与外设</h3><div class="keymap-tools">
-        <label>显示方式 <select id="key-display"><option value="split">双屏分别显示本侧</option><option value="single">单屏显示两半键盘</option></select></label>
-        <label id="key-target-wrap" hidden>目标屏 <select id="key-target"><option value="left">左屏</option><option value="right">右屏</option></select></label>
-        <button type="button" id="apply-key-display" class="button">应用键位预设</button>
-      </div><p class="module-hint">应用后会替换目标屏的模块。单屏模式保留另一屏的其他内容。</p></div>
-      <div class="board-wrap">
-        <div class="half"><div class="half-title"><strong>左手</strong><span id="left-hw">五向开关</span></div><div id="keyboard-left" class="keys-surface" role="group" aria-label="左手按键"></div></div>
-        <div class="half"><div class="half-title"><strong>右手</strong><span id="right-hw">旋钮</span></div><div id="keyboard-right" class="keys-surface" role="group" aria-label="右手按键"></div></div>
-      </div>
-    </section>
-    </div>
-    <footer><a href="https://github.com/PandaKBLab/color-view">Color View 项目文档</a></footer>
+    <div id="storage-warning" role="alert" hidden>无法自动保存，请导出布局。</div>
     <div id="toast" class="toast" role="status" hidden></div>
     <input id="asset-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     <dialog id="module-library" class="module-dialog library-dialog" aria-labelledby="library-title">

@@ -45,15 +45,28 @@ const ZmkProject = (() => {
 
     function rgbValue(color) { return [1,3,5].map(offset => parseInt(color.slice(offset,offset+2),16)); }
 
-    function encode(frames,palette) {
-        const lookup = new Map(palette.map((color,index) => [rgbValue(color).join(","),index]));
-        return {width:size,height:size,encoding:frameEncoding,pixelOrder:"row-major; first pixel in high nibble",frames:frames.map(({canvas,ms}) => {
+    // All Studio canvases have already been quantized to RGB111. Translate
+    // the three channel bits to the layout's palette order without allocating
+    // a colour string for every pixel of every animation frame.
+    function frameWriter(palette) {
+        const lut = new Uint8Array(8);
+        const channelBits = (r,g,b) => (r>>5 & 4) | (g>>6 & 2) | (b>>7);
+        palette.forEach((color,i) => { lut[channelBits(...rgbValue(color))]=i; });
+        const packed = new Uint8Array(bytesPerFrame);
+        return ({canvas,ms}) => {
             const {data} = canvas.getContext("2d").getImageData(0,0,size,size);
-            const pixel = offset => lookup.get(`${data[offset]},${data[offset+1]},${data[offset+2]}`) ?? 0;
-            let raw = "";
-            for (let offset = 0; offset < data.length; offset += 8) raw += String.fromCharCode((pixel(offset)<<4)|pixel(offset+4));
-            return {durationMs:ms,data:btoa(raw)};
-        })};
+            for (let i=0,j=0; i<data.length; i+=8) {
+                const a = lut[channelBits(data[i],data[i+1],data[i+2])];
+                const b = lut[channelBits(data[i+4],data[i+5],data[i+6])];
+                packed[j++] = (a<<4) | b;
+            }
+            return {durationMs:ms,data:btoa(String.fromCharCode(...packed))};
+        };
+    }
+
+    function encode(frames,palette) {
+        return {width:size,height:size,encoding:frameEncoding,pixelOrder:"row-major; first pixel in high nibble",
+            frames:frames.map(frameWriter(palette))};
     }
 
     function decode(asset,palette) {
@@ -79,5 +92,5 @@ const ZmkProject = (() => {
             return {canvas,ms:frame.durationMs};
         });
     }
-    return {format,events,integration,pairedInputs,pairedIntegration,encode,decode};
+    return {format,events,integration,pairedInputs,pairedIntegration,frameWriter,encode,decode};
 })();
