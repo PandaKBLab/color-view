@@ -76,6 +76,13 @@ const OPTIONS = {
     sprite:{animation:["播放方式",{loop:"循环",key:"按键触发",still:"静态"}]},
     asset:{animation:["播放方式",{loop:"循环",key:"按键触发",still:"静态"}]},
 };
+for (const [type,styles] of Object.entries(ModuleStyles.names)) {
+    OPTIONS[type]={
+        appearance:["显示样式",{classic:"经典",...styles}],
+        accent:["强调色",{auto:"自动配色",...COLOR_LABELS}],
+    };
+    if (type==="wpm") OPTIONS[type].range=["满刻度",{"60":"60 WPM","120":"120 WPM","180":"180 WPM","240":"240 WPM"}];
+}
 const MODIFIERS = ["Ctrl", "Shift", "Alt", "GUI", "Caps", "Num"];
 const LAYERS = ["QWERTY", "FUNCTION", "LAYER 2", "LAYER 3", "LAYER 4", "LAYER 5", "LAYER 6", "LAYER 7"];
 const by = id => document.getElementById(id);
@@ -97,7 +104,12 @@ function createModule(type, values = {}) {
         module.background = COLORS.includes(values.background) ? values.background : "auto";
     }
     for (const [field,[, choices]] of Object.entries(OPTIONS[type] || {})) {
-        module[field] = Object.hasOwn(choices, values[field]) ? String(values[field]) : Object.keys(choices)[0];
+        // Legacy and classic modules retain their original JSON representation.
+        if (field==="appearance" && !Object.hasOwn(ModuleStyles.names[type],values[field])) continue;
+        if (field==="accent" && !module.appearance) continue;
+        if (field==="range" && module.appearance!=="arcade") continue;
+        const fallback=field==="range" ? "120" : Object.keys(choices)[0];
+        module[field] = Object.hasOwn(choices, values[field]) ? String(values[field]) : fallback;
     }
     return module;
 }
@@ -105,6 +117,12 @@ function createModule(type, values = {}) {
 const totalHeight = modules => modules.reduce((total,module) => total + module.height, 0);
 
 function preset(name) {
+    if (Object.hasOwn(ModuleStyles.presets,name)) {
+        const modules=ModuleStyles.presets[name].map(([type,height,appearance,accent])=>
+            createModule(type,{height,appearance,accent}));
+        modules.unshift(createModule("status"));
+        return {preset:name,theme:"dark",rotation:0,enabled:true,modules};
+    }
     const content = {status:"layer",pixel:"sprite",keys:"keys"};
     const modules = [createModule("status"), createModule(content[name],{height:88}), createModule("mods")];
     return {preset:name, theme:"dark", rotation:0, enabled:true, modules};
@@ -149,7 +167,7 @@ function validate(raw) {
         const modules = raw.version === 1 ? migrateModules(value) : value.modules.map(readModule);
         if (totalHeight(modules) > SIZE) throw Error("模块总高度超过 128 px");
         result.screens[side] = {
-            preset:["status","pixel","keys",...Object.keys(PairedThemes.names)].includes(value.preset) ? value.preset : "custom",
+            preset:["status","pixel","keys",...Object.keys(ModuleStyles.presets),...Object.keys(PairedThemes.names)].includes(value.preset) ? value.preset : "custom",
             theme:value.theme === "light" ? "light" : "dark", rotation:value.rotation === 180 ? 180 : 0,
             enabled:raw.version === 3 ? value.enabled !== false : !(raw.hardware === "DB" && side === "right"), modules,
         };
@@ -699,12 +717,17 @@ function drawModule(module,y,screenColor,now,screen,statusBySide=state.statusByS
     pen.clip();
     const {background:bg,foreground:fg} = moduleColors(module,screenColor);
     if (bg !== screenColor) paint(0,y,SIZE,h,bg);
+    if (module.appearance) {
+        ModuleStyles.draw(module,y,fg,bg,now);
+        pen.restore();
+        return;
+    }
     if (type === "status") drawStatus(module,y,h,fg,screen,statusBySide);
     if (type === "mods") drawMods(y,h,fg);
     if (isKeyModule(module)) drawKeys(module,y,h,fg,now,screen);
     if (type === "sprite" || type === "asset") drawAnimation(module,y,h,fg,now);
     if (type === "scene") PairedThemes.scene(module,y,fg,now,screen);
-    if (type === "readout") PairedThemes.readout(module,y,fg,now,screen);
+    if (type === "readout") PairedThemes.readout(module,y,fg,now,screen,bg);
     if (type === "layer") drawValue(y,h,fg,"LAYER "+state.layer,pixelText(geometry.layerNames[state.layer] || "","LAYER "+state.layer));
     if (type === "last") drawValue(y,h,fg,"LAST KEY",pixelText(state.last || "-","-"));
     if (type === "wpm") drawValue(y,h,fg,"WPM",String(wpm()));
@@ -861,11 +884,31 @@ function screenHotspots(hand) {
 
 function moduleOptionEntries(module) {
     const entries = Object.entries(OPTIONS[module.type] || {});
+    if (Object.hasOwn(ModuleStyles.names,module.type)) {
+        return entries.filter(([key]) => key==="appearance" || (key==="accent" && module.appearance) ||
+            (key==="range" && module.appearance==="arcade"));
+    }
     if (module.type==="scene" && !["eyes","meter"].includes(module.art)) return entries.filter(([key])=>key!=="metric");
     if (module.type === "status" && (module.icon === "icons" || module.icon === "none")) {
         return entries.filter(([key]) => key !== "linkColor");
     }
     return entries;
+}
+
+function setModuleOption(module,key,value) {
+    if (key!=="appearance") {
+        module[key]=value;
+        return;
+    }
+    if (value==="classic") {
+        delete module.appearance;
+        delete module.accent;
+    } else {
+        module.appearance=value;
+        module.accent ??= "auto";
+    }
+    if (module.type==="wpm" && value==="arcade") module.range ??= "120";
+    else delete module.range;
 }
 
 function moduleOptions(module,maxHeight,onChange,scope="") {
@@ -895,10 +938,10 @@ function moduleOptions(module,maxHeight,onChange,scope="") {
         if (module.type!=="scene") fields.background = ["背景颜色",THEME_COLORS];
     }
     for (const [key,[label,choices]] of Object.entries(fields)) {
-        options.push(optionSelect(label,scope+key,choices,module[key],(value,id) => {
+        options.push(optionSelect(label,scope+key,choices,module[key] ?? Object.keys(choices)[0],(value,id) => {
             const scene = !scope && module.type==="scene";
             if (scene && key==="speed") setSceneSpeed(module,value);
-            else module[key] = value;
+            else setModuleOption(module,key,value);
             if (scene && key==="animation") {
                 syncPlayback(config,module);
                 PairedThemes.reset(performance.now());
@@ -1187,9 +1230,9 @@ function initBuilder() {
 
 function renderBuilderOptions(focus) {
     const options = moduleOptionEntries(builderDraft).map(([key,[label,choices]]) =>
-        optionSelect(label,"builder-"+key,choices,builderDraft[key],(value,id) => {
-            builderDraft[key] = value;
-            if (key === "icon" || key==="art") renderBuilderOptions(id);
+        optionSelect(label,"builder-"+key,choices,builderDraft[key] ?? Object.keys(choices)[0],(value,id) => {
+            setModuleOption(builderDraft,key,value);
+            if (key === "icon" || key==="art" || key==="appearance") renderBuilderOptions(id);
         }));
     by("builder-options").replaceChildren(...options);
     if (focus) by(focus)?.focus();
@@ -1416,6 +1459,11 @@ function exportProject() {
             }
             const colors = module.type === "spacer" ? undefined : moduleColors(module,background);
             const entry = {...module,x:0,y,width:SIZE,colors,inputs:ZmkProject.events[isKeyModule(module) ? "keys" : module.type]};
+            if (module.appearance) {
+                Object.assign(colors,ModuleStyles.colors(module,colors.background));
+                if (module.type==="wave") entry.history={windowMs:60000,bins:module.appearance==="arcade"?12:30};
+                if (module.type==="wpm" && module.range) entry.fullScaleWpm=Number(module.range);
+            }
             if (module.type==="scene" || module.type==="readout") {
                 entry.inputs = ZmkProject.pairedInputs(module);
                 if (module.type==="scene") {
@@ -1593,6 +1641,10 @@ function applyPreset(hand,name,scope,enable) {
     }
     const {rotation,enabled} = config.screens[hand];
     const next = {...preset(name),rotation,enabled:enable ?? enabled};
+    if (Object.hasOwn(ModuleStyles.presets,name)) {
+        const status=config.screens[hand].modules.find(m=>m.type==="status");
+        if (status) next.modules[0]=createModule("status",{...status,height:16});
+    }
     if (scope) next.modules.find(isKeyModule).keys = scope;
     config.screens[hand] = next;
 }
@@ -1608,7 +1660,8 @@ function mountScreenEditors() {
         by("rotation-"+hand).onchange = e => update(hand,"rotation",Number(e.target.value));
         by("preset-"+hand).onchange = e => {
             applyPreset(hand,e.target.value);
-            save(); selectModule(hand,config.screens[hand].modules.findIndex(m=>m.type==="scene"));
+            const modules=config.screens[hand].modules;
+            save(); selectModule(hand,modules.findIndex(m=>m.type==="scene" || m.appearance));
         };
         by("open-library-"+hand).onclick = () => openLibrary(hand);
         by("insert-spacer-"+hand).onclick = () => insertSpacer(hand);

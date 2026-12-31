@@ -6,6 +6,27 @@ const ColorViewLanguage = (() => {
     const messages = new Map();
     // The first column is the Simplified Chinese source. Keep the other columns in columnOrder.
     const rows = `
+专注书写|Writing focus|專注書寫|執筆モード|Schreibfokus|Écriture zen|Escritura sin distracciones|Foco na escrita|글쓰기 집중|Scrittura zen|Режим письма|Skupienie na pisaniu
+层级仪表|Layer dashboard|層級儀表|レイヤーパネル|Ebenenanzeige|Tableau des calques|Panel de capas|Painel de camadas|레이어 계기판|Pannello livelli|Панель слоёв|Panel warstw
+打字节奏|Typing rhythm|打字節奏|入力リズム|Tipprhythmus|Rythme de frappe|Ritmo de tecleo|Ritmo de digitação|타이핑 리듬|Ritmo di digitazione|Ритм ввода|Rytm pisania
+键位反馈|Key feedback|鍵位回饋|キー入力表示|Tastenfeedback|Retour clavier|Respuesta de teclas|Retorno das teclas|키 입력 표시|Riscontro tasti|Индикация клавиш|Podgląd klawiszy
+显示样式|Display style|顯示樣式|表示スタイル|Anzeigestil|Style d’affichage|Estilo visual|Estilo de exibição|표시 스타일|Stile di visualizzazione|Стиль экрана|Styl wyświetlania
+强调色|Accent color|強調色|アクセント色|Akzentfarbe|Couleur d’accent|Color de énfasis|Cor de destaque|강조색|Colore in evidenza|Цвет акцента|Kolor akcentu
+自动配色|Automatic|自動配色|自動配色|Automatisch|Automatique|Automático|Automático|자동 배색|Automatico|Авто|Automatycznie
+满刻度|Full scale|滿刻度|目盛りの上限|Skalenende|Pleine échelle|Escala máxima|Fim de escala|최대 눈금|Fondo scala|Предел шкалы|Koniec skali
+悬浮层板|Floating layers|懸浮層板|浮遊レイヤー|Schwebende Ebenen|Calques flottants|Capas flotantes|Camadas flutuantes|플로팅 레이어|Livelli sospesi|Парящие слои|Unoszące się warstwy
+层号刻度|Layer scale|層號刻度|レイヤー目盛り|Ebenenskala|Échelle des calques|Escala de capas|Escala de camadas|레이어 눈금|Scala dei livelli|Шкала слоёв|Skala warstw
+立体键帽|Raised keycap|立體鍵帽|立体キーキャップ|3D-Taste|Touche en relief|Tecla en relieve|Tecla em relevo|입체 키캡|Tasto in rilievo|Объёмная клавиша|Wypukły klawisz
+按键标签|Key label|按鍵標籤|キーラベル|Tastenlabel|Libellé de touche|Etiqueta de tecla|Rótulo de tecla|키 레이블|Etichetta tasto|Метка клавиши|Etykieta klawisza
+分段速度表|Speed gauge|分段速度表|速度メーター|Tempoanzeige|Jauge de vitesse|Indicador de velocidad|Medidor de velocidade|속도 게이지|Indicatore velocità|Индикатор скорости|Wskaźnik prędkości
+大字读数|Large digits|大字讀數|大きな数字|Große Ziffern|Grands chiffres|Dígitos grandes|Dígitos grandes|큰 숫자|Cifre grandi|Крупные цифры|Duże cyfry
+节拍柱|Rhythm bars|節拍柱|リズムバー|Balken|Barres de rythme|Barras de ritmo|Barras de ritmo|리듬 막대|Barre ritmiche|Столбцы ритма|Słupki rytmu
+点阵曲线|Pixel trace|點陣曲線|ドットグラフ|Pixelkurve|Courbe en pixels|Curva de píxeles|Curva de pixels|픽셀 곡선|Curva a pixel|Пиксельная линия|Wykres pikselowy
+指示灯|Indicators|指示燈|インジケーター|Kontrollleuchten|Voyants|Indicadores|Indicadores|표시등|Spie|Индикаторы|Kontrolki
+分组徽标|Grouped badges|分組徽標|グループ表示|Gruppierte Anzeigen|Badges groupés|Insignias agrupadas|Indicadores agrupados|그룹 배지|Simboli raggruppati|Группы значков|Grupy oznaczeń
+层号＋WPM|Layer + WPM|層號＋WPM|レイヤー番号＋WPM|Ebene + WPM|Calque + WPM|Capa + WPM|Camada + WPM|레이어 + WPM|Livello + WPM|Слой + WPM|Warstwa + WPM
+层号＋最近键|Layer + last key|層號＋最近鍵|レイヤー番号＋直前のキー|Ebene + letzte Taste|Calque + dernière touche|Capa + última tecla|Camada + última tecla|레이어 + 최근 키|Livello + ultimo tasto|Слой + клавиша|Warstwa + ostatni klawisz
+最近键＋WPM|Last key + WPM|最近鍵＋WPM|直前のキー＋WPM|Letzte Taste + WPM|Dernière touche + WPM|Última tecla + WPM|Última tecla + WPM|최근 키 + WPM|Ultimo tasto + WPM|Клавиша + WPM|Ostatni klawisz + WPM
 未能恢复部分图片，请重新选择素材。|Some images could not be restored. Select them again.|部分圖片無法還原，請重新選擇素材。|一部の画像を復元できません。もう一度選択してください。|Einige Bilder konnten nicht geladen werden. Wähle sie erneut aus.|Certaines images n’ont pas pu être restaurées. Sélectionnez-les de nouveau.|No se pudieron restaurar algunas imágenes. Selecciónalas de nuevo.|Não foi possível restaurar algumas imagens. Selecione-as de novo.|일부 이미지를 복원하지 못했습니다. 다시 선택하세요.|Non è stato possibile ripristinare alcune immagini. Selezionale di nuovo.|Не удалось восстановить часть изображений. Выберите их снова.|Nie można przywrócić części obrazów. Wybierz je ponownie.
 替换模块|Replace module|替換模組|モジュールを置換|Modul ersetzen|Remplacer le module|Reemplazar módulo|Substituir módulo|모듈 교체|Sostituisci modulo|Заменить модуль|Zamień moduł
 方块浮岛|Block Isles|方塊浮島|ブロック浮島|Blockinseln|Îles cubiques|Islas de bloques|Ilhas de blocos|블록 섬|Isole di cubi|Блочные острова|Wyspy z klocków

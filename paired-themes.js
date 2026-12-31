@@ -19,7 +19,8 @@ const PairedThemes = (() => {
     const names = {...classic,...Object.fromEntries(Object.entries(handheld).map(([k,[name]])=>[k,name]))};
     const order = [...Object.keys(handheld), ...Object.keys(classic)];
     const metrics = {layer:"当前层",wpm:"WPM",last:"最近键值",none:"隐藏数据"};
-    const content = {...metrics,mods:"修饰键与锁定",wave:"WPM 波形",layers:"层级刻度"};
+    const content = {...metrics,mods:"修饰键与锁定",wave:"WPM 波形",layers:"层级刻度",
+        layerWpm:"层号＋WPM",layerLast:"层号＋最近键",lastWpm:"最近键＋WPM"};
     const sheets = new Map();
     const frames = 60, frameMs = 100, height = 96;
     let start = 0, keyStart = null, keyUntil = 0, lastKick = 0, held = null;
@@ -44,6 +45,10 @@ const PairedThemes = (() => {
         sheets.set(art,image);
         image.onload = () => {
             if (sheets.get(art)!==image) return;
+            if (!ready(art)) {
+                note("主题图案加载失败，请刷新重试。");
+                return;
+            }
             if (!covers.naturalWidth) poster(art);
             drawScreens(performance.now());
             updateDownloads();
@@ -66,7 +71,8 @@ const PairedThemes = (() => {
         if (art === "meter") return true;
         if (!sheets.has(art)) request(art);
         const image = sheets.get(art);
-        return image?.naturalWidth === 1280 && image.naturalHeight === 1152;
+        // Dimensions are available after the PNG header, even if most frames have not arrived.
+        return !!image?.complete && image.naturalWidth === 1280 && image.naturalHeight === 1152;
     }
 
     function retry(art) {
@@ -236,7 +242,7 @@ const PairedThemes = (() => {
         } else if (ready(module.art)) {
             artwork(pen,module.art,hand,index,y);
             if (module.art==="eyes") eyeData(module.metric,y,fg);
-        } else if (covers.naturalWidth===256 && !sheets.get(module.art)?.complete) {
+        } else if (covers.complete && covers.naturalWidth===256 && !sheets.get(module.art)?.complete) {
             pen.drawImage(covers,hand==="left"?0:128,order.indexOf(module.art)*height,128,height,0,y,128,height);
             if (module.art==="eyes") eyeData(module.metric,y,fg);
         } else {
@@ -244,7 +250,7 @@ const PairedThemes = (() => {
         }
     }
 
-    function readout(module,y,fg,now,hand) {
+    function readout(module,y,fg,now,hand,bg) {
         const {style,content:kind,height:h}=module;
         const top=y+Math.floor((h-16)/2);
         const left=hand==="left", magenta="#ff00ff";
@@ -252,6 +258,11 @@ const PairedThemes = (() => {
             style==="eyes" || style==="quest" || (style==="panda" && !left) ? YELLOW :
             style==="analog" ? (left?magenta:CYAN) : CYAN;
         if (kind==="none") return;
+        if (Object.hasOwn(ModuleStyles.combined,kind)) {
+            const tones=handheld[style];
+            const accent=module.foreground!=="auto" ? fg : bg!==BLACK ? fg : tones ? tones[left?1:2] : color;
+            return ModuleStyles.readout(module,y,fg,bg,accent);
+        }
         if (kind==="mods") {
             if (style!=="eyes") return drawMods(y,h,fg);
             const on=modifiers();
@@ -344,7 +355,7 @@ const PairedThemes = (() => {
     function poster(art,index) {
         const canvas = document.querySelector('[data-pair="'+art+'"] canvas');
         if (!canvas) return;
-        const cover = index===undefined && covers.naturalWidth===256 && covers.naturalHeight===height*(order.length-1);
+        const cover = index===undefined && covers.complete && covers.naturalWidth===256 && covers.naturalHeight===height*(order.length-1);
         if (!cover && !ready(art)) return;
         const ctx=canvas.getContext("2d");
         for (const [n,hand] of SIDES.entries()) {

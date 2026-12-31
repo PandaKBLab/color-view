@@ -31,7 +31,8 @@ const ZmkProject = (() => {
     function pairedInputs(module) {
         const main = module.type==="scene";
         const metric = main ? (["eyes","meter"].includes(module.art) ? module.metric : "none") : module.content;
-        const inputs = [...(metric==="layers" ? events.layer : events[metric] || [])];
+        const fields = ModuleStyles.combined[metric] || [metric==="layers" ? "layer" : metric];
+        const inputs = fields.flatMap(field => events[field] || []);
         if (main || module.style==="quest") inputs.push("animation_timer");
         if (main && module.animation==="key") inputs.push("key_position","encoder","pointing_device");
         return [...new Set(inputs)];

@@ -8,13 +8,14 @@
   <meta name="theme-color" content="#161a1f">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%236ae7b7'/%3E%3Cpath fill='%23101317' d='M4 5h24v16H4zM6 25h6v2H6zM22 25h4v2h-4z'/%3E%3Cpath fill='%236ae7b7' d='M8 9h3v6H8zM21 9h3v6h-3zM13 16h6v2h-6z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=9">
-  <script defer src="translations.js?v=14"></script>
+  <script defer src="translations.js?v=15"></script>
   <script defer src="demo-data.js?v=9"></script>
   <script defer src="zmk-layout.js?v=8"></script>
-  <script defer src="zmk-project.js?v=5"></script>
-  <script defer src="paired-themes.js?v=2"></script>
+  <script defer src="zmk-project.js?v=6"></script>
+  <script defer src="module-styles.js?v=1"></script>
+  <script defer src="paired-themes.js?v=3"></script>
   <script defer src="workspace.js?v=1"></script>
-  <script defer src="studio.js?v=17"></script>
+  <script defer src="studio.js?v=18"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -130,7 +131,7 @@
         <template id="side-editor-template">
           <section class="side-editor">
             <div class="side-editor-heading"><h3 data-part="side-title"></h3><span data-part="height-text"></span></div>
-            <div class="editor-fields"><label class="editor-field">预设<select data-part="preset"><option value="custom" disabled>自定义</option><option value="status">日常状态</option><option value="pixel">像素互动</option><option value="keys">键位与外设</option></select></label><label class="editor-field">底色<select data-part="theme"><option value="dark">黑底</option><option value="light">白底</option></select></label><label class="editor-field">方向<select data-part="rotation"><option value="0">0°</option><option value="180">180°</option></select></label></div>
+            <div class="editor-fields"><label class="editor-field">预设<select data-part="preset"><option value="custom" disabled>自定义</option><option value="writing">专注书写</option><option value="dashboard">层级仪表</option><option value="rhythm">打字节奏</option><option value="monitor">键位反馈</option><option value="status">日常状态</option><option value="pixel">像素互动</option><option value="keys">键位与外设</option></select></label><label class="editor-field">底色<select data-part="theme"><option value="dark">黑底</option><option value="light">白底</option></select></label><label class="editor-field">方向<select data-part="rotation"><option value="0">0°</option><option value="180">180°</option></select></label></div>
             <div class="height-budget"><progress data-part="height-meter" max="128" aria-label="已用画面高度"></progress></div>
             <div class="module-tools"><button type="button" data-part="open-library" class="button primary">添加模块</button><button type="button" data-part="insert-spacer" class="button">插入空行</button></div>
             <div data-part="modules" class="modules"></div><p data-part="empty-layout" class="module-hint" hidden>从模块库添加内容。</p>
